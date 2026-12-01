@@ -265,7 +265,7 @@ iframe{display:none}
 .lux .seller{font-size:10px;color:#c9a7c0;margin-top:3px;line-height:1.35}
 .lux .num{display:flex;align-items:baseline;gap:5px;margin-top:6px;font-size:10px;color:#8b95a9;flex-wrap:wrap}
 .lux .num b{font-size:14px;color:#ffd0e6;font-weight:900}
-.lux .num s{color:#6d788e}
+.lux .num s{color:#6d788e;margin-left:4px}
 .riskbadge{display:inline-block;font-size:9.5px;font-weight:900;color:#ff9b9b;background:rgba(255,95,95,.12);border:1px solid rgba(255,95,95,.34);border-radius:7px;padding:3px 6px;margin-top:7px}
 .badge.gucci{background:#d9c6a0}.badge.prada{background:#c9c9c9}.badge.hoka{background:#9fe6f2}.badge.asics{background:#a9c1ff}
 .badge.giordano{background:#cfd6c9}.badge.guess{background:#e0c3c3}.badge.levis{background:#e8a08f}.badge.fubu{background:#c9b2ff}
@@ -1073,7 +1073,7 @@ function buyLux(u){
   var it=CAT[L.itemId];
   S.pendingLux=u;
   var h='<div class="modhd">'+thumb(it,'modthumb')+'<div class="modhead"><h2>중고나라 급매</h2><div class="sub" style="margin:0">'+it.name+'</div></div></div>';
-  h+='<div class="luxwarn">⚠️ 중고나라 급매 · 사기 위험 매우 높음<span>판매자 멘트 "'+L.note+'" — 선입금 유도 매물입니다. 결제하면 돌려받을 수 없습니다.</span></div>';
+  h+='<div class="luxwarn">⚠️ 중고나라 급매 · 사기 위험 매우 높음<span>판매자 멘트 '+L.note+' — 선입금 유도 매물입니다. 결제하면 돌려받을 수 없습니다.</span></div>';
   h+='<div class="mbig"><span>급매가 (시세 '+fmt(priceOf(it))+'원)</span><b style="color:#ffd0e6">'+fmt(L.ask)+'원</b></div>';
   h+='<div class="mbig"><span>사기 위험</span><b style="color:#ff5f5f">'+Math.round(L.risk*100)+'% · 결제금 전액 손실</b></div>';
   h+='<button class="btn gold" style="width:100%;margin-top:10px;min-height:50px" data-act="luxconfirm">이 가격에 구매 (선입금)</button>';
