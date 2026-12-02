@@ -110,6 +110,7 @@ iframe{display:none}
 .chbtn i{font-style:normal;font-size:9.5px;font-weight:700;color:#7d8798}
 .chbtn.on{border-color:var(--lime);background:#16210f;color:var(--lime)}
 .chbtn.on i{color:#a8c47a}
+.chbtn[disabled]{opacity:.42;border-style:dashed;color:#8b95a9;background:#0e141d}
 .penchip{font-size:9px;font-weight:900;color:#fff;background:#c0392b;border-radius:7px;padding:4px 6px;white-space:nowrap;letter-spacing:-.2px}
 .hcash{margin-left:auto;font-size:12px;color:var(--mut);display:flex;align-items:baseline;gap:4px;white-space:nowrap}
 .hcash b{font-size:14.5px;color:var(--txt);font-weight:800;letter-spacing:-.3px}
@@ -1530,6 +1531,10 @@ function normSave(o){
   if(!out.chg||typeof out.chg!=='object') out.chg={};
   /* 사라진 아이템 id가 남은 재고는 걸러 낸다 (렌더 예외 방지) */
   out.inv=out.inv.filter(function(l){return l&&CAT[l.itemId];});
+  /* KREAM 반송 누적 횟수 — 구버전 세이브는 0 */
+  out.inv.forEach(function(l){
+    if(typeof l.kreamRejects!=='number'||!isFinite(l.kreamRejects)||l.kreamRejects<0) l.kreamRejects=0;
+  });
   out.drops=out.drops.filter(function(d){return d&&CAT[d.itemId];});
   /* 구버전 드랍 시각(06:00·20:30 등)은 새 영업시간(08:00~18:30)으로 보정 */
   out.drops.forEach(function(d){
@@ -2401,7 +2406,7 @@ function renderInv(){
       '<div class="lnm">'+it.name+(lot.qty>1?' <span style="color:#8b95a9">×'+lot.qty+'</span>':'')+(lot.rabbit?' <span style="font-size:9px;font-weight:800;color:#c8b6ff;border:1px solid #3a2f55;border-radius:5px;padding:0 3px;vertical-align:2px">🐇 직구</span>':'')+'</div></div>'+
       '<div class="l2"><div class="prices">매입 <b>'+fmt(lot.buy)+'</b>원 · 시세 <b>'+fmt(sp)+'</b>원<br>'+
         '<span style="font-size:9.5px">DAY '+lot.day+' 매입 · 평가 '+fmt(tot)+'원</span><br>'+
-        '<span style="font-size:9.5px">'+boxLabel(lot.box||'mint')+' · KREAM 검수 페널티 '+Math.round(sellRisk(lot,false)*100)+'%</span></div>'+
+        '<span style="font-size:9.5px">'+boxLabel(lot.box||'mint')+' · KREAM 검수 페널티 '+Math.round(sellRisk(lot,false)*100)+'%'+((lot.kreamRejects||0)?' · KREAM 반송 '+lot.kreamRejects+'/2':'')+'</span></div>'+
         '<div class="rate"><b class="'+(rate>=0?'up':'dn')+'">'+rateStr(rate)+'</b><span>수익률</span></div></div>'+
       traceSVG(it.id,340,34)+
       '<div class="act2"><button class="btn ghost" data-act="sell1" data-uid="'+lot.uid+'">1개 판매 '+fmt(sp)+'</button>'+
@@ -2410,7 +2415,7 @@ function renderInv(){
   if(S.inv.length){
     html+='<div class="card" style="margin-top:6px"><h3>💰 지금 팔면</h3><div class="line">전량 매도 시 <b>'+fmt(iv)+'원</b> 현금화<br>'+
       '현금 <b>'+fmt(S.cash)+'</b>원 → <b>'+fmt(S.cash+iv)+'</b>원<br>'+
-      '<span class="muted" style="font-size:10.5px">크림 판매 시 검수 페널티·반송으로 실제 수령액은 줄어들 수 있습니다.</span></div></div>';
+      '<span class="muted" style="font-size:10.5px">크림 판매 시 검수 페널티로 수령액이 줄고, 검수 불합격(반송)이면 상품은 보관함에 남으며 반송비 100,000원이 부과됩니다(같은 상품 2회 반송 시 KREAM 출품 불가).</span></div></div>';
   }
   // KREAM 판매 내역
   var tr=S.trades.slice(-6).reverse();
@@ -2423,7 +2428,7 @@ function renderInv(){
       '<div style="color:#8b95a9;font-size:9.5px">DAY '+t.day+' · <b style="color:'+(t.ch==='joongna'?'#ffcf4a':'#5ad1ff')+'">['+(t.ch==='joongna'?'중고나라':'KREAM')+']</b> '+fmt(t.sell)+'원 판매'+
       (t.lost?' · <span style="color:#ff7979">사기 피해 '+t.lost+'점</span>':'')+
       (t.penalty?' · <span style="color:#ff7979">KREAM 검수 페널티 -'+t.penaltyPct+'% (-'+fmt(t.penalty)+'원)</span>':'')+
-      (t.rejected?' · <span style="color:#ff7979">검수 불합격 반송 '+t.rejected+'점</span>':'')+
+      (t.rejected?' · <span style="color:#ff7979">검수 불합격 반송 '+t.rejected+'점 · 상품 유지'+(t.returnFee?' · 반송비 -'+fmt(t.returnFee)+'원':'')+'</span>':'')+
       (t.care?' · 케어 킷':'')+'</div></div>';
   }
   html+='</div>';
@@ -2575,6 +2580,7 @@ function bailOut(d,it){
   if(Math.random()>=ev.p) return false;
   var fee=ev.fee?Math.min(Math.max(0,S.cash),ev.fee):0;
   if(fee) S.cash-=fee;
+  S.loc=null;                       /* 급히 불려 집으로 귀가 — 다음 드랍은 다시 집에서 출발 */
   markDrop(d,'fail');
   SFX.lose();
   var h='<h2 style="color:#ff9b9b">'+ev.icon+' '+ev.title+'</h2><div class="sub">'+(BRANDS[it.brand]?BRANDS[it.brand].store:'')+' · '+it.name+'</div>'+
@@ -2583,6 +2589,7 @@ function bailOut(d,it){
     (fee?'<div class="mbig"><span>택시비</span><b style="color:#ff5f5f">-'+fmt(fee)+'원</b></div>':'')+
     '<div class="mbig"><span>소모된 체력</span><b>'+Math.round(staminaCost(it))+'</b></div>'+
     '<div class="line" style="font-size:10.5px;margin-top:8px">이번 드랍은 오늘 다시 도전할 수 없습니다.</div>'+
+    '<div class="line" style="font-size:10.5px;margin-top:3px">🏠 집으로 귀가 — 다음 드랍은 다시 집('+originName()+')에서 출발합니다.</div>'+
     '<button class="btn primary" style="width:100%;margin-top:12px" data-act="closemodal">확인</button>';
   modal(h); render();
   return true;
@@ -2802,7 +2809,9 @@ function joongScamP(it){
 function renderSaleModal(){
   var ps=S.pendingSale; if(!ps) return;
   var lot=findLot(ps.uid); if(!lot){closeModal();return;}
-  var ch=ps.ch==='joongna'?'joongna':'kream';
+  var ch=(ps.ch==='joongna'||(lot.kreamRejects||0)>=2)?'joongna':'kream';
+  var kRej=lot.kreamRejects||0, kreamBlocked=kRej>=2;
+  if(ps.ch!==ch) ps.ch=ch;                 /* 2회 반송으로 KREAM이 막히면 중고나라로 고정 */
   var it=CAT[lot.itemId], sp=sellPriceOf(it), qty=ps.all?lot.qty:1;
   var risk=sellRisk(lot,ps.care), rej=rejectRisk(lot,ps.care);
   var fee=Math.round(sp*qty*0.05);
@@ -2811,7 +2820,7 @@ function renderSaleModal(){
   var jCheatP=(it.lux||it.trap||it.px||lot.rabbit)?0.24:0.10;   /* 허위 신고·분쟁 고려 */
   var h='<div class="modhd">'+thumb(it,'modthumb')+'<div class="modhead"><h2>판매 채널 선택</h2><div class="sub" style="margin:0">'+it.name+(qty>1?' ×'+qty:'')+' · 시세 '+fmt(sp)+'원</div></div></div>';
   h+='<div class="chrow">'+
-    '<button class="chbtn'+(ch==='kream'?' on':'')+'" data-act="chset" data-ch="kream">⚡ KREAM 검수</button>'+
+    '<button class="chbtn'+(ch==='kream'?' on':'')+'" data-act="chset" data-ch="kream"'+(kreamBlocked?' disabled':'')+'>'+(kreamBlocked?'🚫 KREAM 2회 반송 — 출품 불가':'⚡ KREAM 검수')+'</button>'+
     '<button class="chbtn'+(ch==='joongna'?' on':'')+'" data-act="chset" data-ch="joongna">🛍️ 중고나라</button>'+
     '</div>';
   h+='<button class="btn primary cta3" data-act="dosell">'+
@@ -2822,6 +2831,7 @@ function renderSaleModal(){
     h+='<div class="sgrid">'+
       scell('검수 페널티 확률',Math.round(risk*100)+'%',risk>0.25?'bad':'warn')+
       scell('검수 불합격(반송)',Math.round(rej*100)+'%','')+
+      scell('KREAM 반송 누적',kRej+'/2'+(kreamBlocked?' · 출품 불가':''),kreamBlocked?'bad':'')+
       scell('판매 수수료 5%','-'+fmt(fee)+'원','warn')+
       scell('예상 수령액',fmt(Math.round(sp*qty*(1-risk*0.125))-fee)+'원','ok')+
       scell('🚨 더치트 등재 위험',Math.round(cheatP*100)+'%','bad')+
@@ -2829,7 +2839,10 @@ function renderSaleModal(){
     '</div>';
     h+='<div class="scnote">'+S.char.gear.icon+' '+S.char.gear.name+' — '+S.char.gear.short+' · 매입 '+won(lot.buy)+(S.weather&&S.weather.rain?' · 🌧 장마 검수 +10%p':'')+
        (it.px?'<br>🏷 남대문 PX 출처 · 검수 페널티 +20%p':'')+(it.lux?'<br>💎 명품 · 가품 의심 검수 리스크 +12%p':'')+
-       (lot.rabbit?'<br>🐇 토끼홈 직구 · 가품 의심 +15%p':'')+'</div>';
+       (lot.rabbit?'<br>🐇 토끼홈 직구 · 가품 의심 +15%p':'')+
+       '<br>'+(kreamBlocked?'🚫 KREAM 반송 2회 누적 — 이 상품은 KREAM 출품이 막혔습니다. 중고나라로만 판매할 수 있습니다.'
+         :(kRej?'⚠️ KREAM 반송 '+kRej+'회 — 1회 더 반송되면 KREAM 출품이 막힙니다. 반송 시 상품은 보관함에 남고 반송비 100,000원이 나갑니다.'
+         :'검수 불합격 시 상품은 보관함에 남고 반송비 100,000원이 나가며, 2회 반송되면 KREAM 출품이 막힙니다.'))+'</div>';
   }else{
     h+='<div class="sgrid">'+
       scell('판매 수수료','0원','ok')+
@@ -2840,12 +2853,17 @@ function renderSaleModal(){
       scell('매입가',fmt(lot.buy)+'원','')
     '</div>';
     h+='<div class="scnote">⚠️ 판매 성공 후 허위 신고·분쟁이 접수되면 다음 날 더치트 등재 — 합의금(판매가 30% + 50,000원)과 2일간 거래 정지가 붙습니다.</div>';
+    if(kreamBlocked) h+='<div class="scnote" style="color:#ff9b9b">🚫 KREAM 반송 누적 2/2 — 이 상품은 KREAM 출품 불가 · 중고나라로만 판매할 수 있습니다.</div>';
   }
   h+='<button class="ghostlink" data-act="closemodal">취소</button>';
   modal(h,'sale');
 }
 function sellLot(uid,all,useCare,ch){
   var lot=findLot(uid); if(!lot) return;
+  if(ch==='kream'&&(lot.kreamRejects||0)>=2){   /* 같은 상품 2회 반송 — KREAM 출품 불가 */
+    toast('🚫 KREAM 2회 반송 — 중고나라로만 판매할 수 있습니다','bad');
+    return;
+  }
   var it=CAT[lot.itemId], sp=sellPriceOf(it), qty=all?lot.qty:1;
   if(ch==='joongna'){                       /* 중고나라: 수수료 0% · 정산 92~98% · 사기 위험 25~30% */
     var jp=joongScamP(it), jcash=0, soldN=0, lostN=0;
@@ -2880,7 +2898,7 @@ function sellLot(uid,all,useCare,ch){
   if(useCare&&S.careKits>0) S.careKits--;
   var cashIn=0,penalty=0,qtySold=0,rejCount=0,pct=0;
   for(var i=0;i<qty;i++){
-    if(Math.random()<rej){ rejCount++; S.cash-=4000; continue; }
+    if(Math.random()<rej){ rejCount++; continue; }   /* 검수 불합격 — 상품은 보관함에 남고 반송비만 나간다 */
     var p=0;
     if(Math.random()<risk){
       pct=clamp(ri(10,15)+((lot.box||'mint')==='worn'?2:0)-(useCare?3:0),5,18);
@@ -2888,14 +2906,16 @@ function sellLot(uid,all,useCare,ch){
     }
     cashIn+=sp-p; penalty+=p; qtySold++;
   }
-  lot.qty-=qty;
+  lot.qty-=qtySold;                             /* 반송된 수량은 보관함에 유지 */
   if(lot.qty<=0) S.inv=S.inv.filter(function(l){return l!==lot;});
+  if(rejCount>0) lot.kreamRejects=(lot.kreamRejects||0)+rejCount;   /* KREAM 반송 누적(2회면 출품 불가) */
   var fee=Math.round(sp*qtySold*0.05);          /* KREAM 판매 수수료 5% */
-  S.cash+=cashIn-fee;
+  var returnFee=100000*rejCount;                /* 검수 불합격 반송비 100,000원(점당) */
+  S.cash+=cashIn-fee-returnFee;
   var cheatP=(it.lux||it.trap||it.px||lot.rabbit)?0.12:0.05; /* 리스크 품목·직구는 분쟁·가품 신고 위험이 높다 */
   var cheatHit=(qtySold>0&&Math.random()<cheatP);
-  S.trades.push({itemId:it.id,buy:lot.buy,sell:sp,qty:qtySold,fee:fee,profit:(sp-lot.buy)*qtySold-penalty-fee,
-    penalty:penalty,penaltyPct:pct,rejected:rejCount,day:S.day,care:!!useCare,cheat:cheatHit,ch:'kream'});
+  S.trades.push({itemId:it.id,buy:lot.buy,sell:sp,qty:qtySold,fee:fee,profit:(sp-lot.buy)*qtySold-penalty-fee-returnFee,
+    penalty:penalty,penaltyPct:pct,rejected:rejCount,returnFee:returnFee,day:S.day,care:!!useCare,cheat:cheatHit,ch:'kream'});
   if(cheatHit){
     if(!S.cheats) S.cheats=[];
     S.cheats.push({due:S.day+1,itemId:it.id,price:sp*qtySold,day:S.day});
@@ -2905,7 +2925,7 @@ function sellLot(uid,all,useCare,ch){
   if(qtySold>0) msg.push('판매 '+qtySold+'점 · +'+won(cashIn-fee));
   if(fee>0) msg.push('KREAM 수수료 5% -'+fmt(fee)+'원');
   if(penalty>0) msg.push('KREAM 검수 페널티 -'+pct+'% (-'+fmt(penalty)+'원)');
-  if(rejCount>0) msg.push('검수 불합격 반송 '+rejCount+'점 (-'+fmt(4000*rejCount)+'원)');
+  if(rejCount>0) msg.push('검수 불합격 반송 '+rejCount+'점 — 보관함 유지 · 반송비 -'+fmt(returnFee)+'원');
   if(!msg.length) msg.push('판매 실패 — 거래 체결 없음');
   if(cheatHit){
     SFX.alert();
@@ -4530,8 +4550,8 @@ function showHelp(){
     '2) <b>오픈런 참가</b>를 누르면 줄서기 미니게임이 시작됩니다. 초록 존 타이밍 → 새치기 방어 → 0.00초 카운트다운, 세 단계를 통과하면 정가 구매.<br>'+
     '3) 실패하면 시세+6% 리셀가로 되살 수 있습니다.<br>'+
     '4) 보관함에서 시세를 보고 팔거나 홀딩하세요. 뉴스는 <b>내일 시세</b>에 반영됩니다.<br>'+
-    '5) 보관함에서 팔 때 <b>판매 채널</b>을 고릅니다 — ⚡ <b>KREAM 검수 판매</b>(시세 100% · 수수료 5% · 검수 페널티·반송) 또는 🛍️ <b>중고나라 판매</b>(수수료 0% · 시세 92~98% 정산 · 사기 위험 25~30%).<br>'+
-    '· KREAM은 박스 상태·장마·기본 장착템에 따라 검수 페널티(기본 15% 확률, 최대 15% 차감)나 반송이 붙습니다. 판매 후 5%(명품·리스크 품목·PX·토끼홈 직구는 12%) 확률로 분쟁·가품 신고가 접수돼 <b>🚨 분쟁·신고 접수 위험!</b> 경고 모달이 뜨고(확인 버튼을 눌러야 닫힘), 다음 날 <b>더치트(TheCheat) 등재</b> — 합의금(판매가 30% + 위자료 50,000원, 적자 허용)과 함께 <b>등재일과 다음 날, 이틀간</b> KREAM·중고나라 거래가 정지됩니다.<br>'+
+    '5) 보관함에서 팔 때 <b>판매 채널</b>을 고릅니다 — ⚡ <b>KREAM 검수 판매</b>(시세 100% · 수수료 5% · 검수 페널티·반송, 같은 상품 2회 반송이면 출품 불가) 또는 🛍️ <b>중고나라 판매</b>(수수료 0% · 시세 92~98% 정산 · 사기 위험 25~30%).<br>'+
+    '· KREAM은 박스 상태·장마·기본 장착템에 따라 검수 페널티(기본 15% 확률, 최대 15% 차감)나 반송이 붙습니다. <b>검수 불합격(반송)이면 상품은 보관함에 그대로 남고 반송비 100,000원이 현금에서 차감</b>되며, 같은 상품이 <b>2번 반송되면 그 상품은 KREAM 출품 불가</b>(중고나라만 가능)가 됩니다. 판매 후 5%(명품·리스크 품목·PX·토끼홈 직구는 12%) 확률로 분쟁·가품 신고가 접수돼 <b>🚨 분쟁·신고 접수 위험!</b> 경고 모달이 뜨고(확인 버튼을 눌러야 닫힘), 다음 날 <b>더치트(TheCheat) 등재</b> — 합의금(판매가 30% + 위자료 50,000원, 적자 허용)과 함께 <b>등재일과 다음 날, 이틀간</b> KREAM·중고나라 거래가 정지됩니다.<br>'+
     '· 중고나라 판매는 수수료가 없지만 25%(명품·30만원 이상은 30%) 확률로 사기를 당해 <b>물건과 판매 대금을 모두</b> 잃습니다. 판매에 성공해도 <b>10%(명품·리스크 품목·PX·토끼홈 직구는 24%)</b> 확률로 허위 신고·분쟁이 접수돼 다음 날 <b>🚨 더치트 등재</b> — 합의금과 이틀 거래 정지가 붙습니다.<br>'+
     '6) 하루 마감을 누르면 <b>라이벌 2명</b>의 하루가 각각 공개됩니다. 14일 뒤 총자산(현금+재고 평가)으로 <b>1~3위</b>를 가리고, 상단 HUD와 리포트에 내 순위·1위와의 격차가 표시됩니다.<br><br>'+
 '<b>일당</b><br>· 하루 한 번, 체력을 써서 현금을 법니다. 윤게이 → 쿠팡 물류센터(13만원/체력35) · 공사장 신호수(9.5만원/체력22), 지찬수 → 여수 공장 특근(16만원/체력40) · 컴퓨터 지도 표시 노가다(11만원/체력25), 큐팀장 → 압구정 돈까스집 튀김 알바(10.5만원/체력23).<br>· 둘 다 가능한 공통 고수익: <b>🧊 쿠팡 냉동창고</b>(26만원/체력65) — 35% 확률로 부상(동상·허리)으로 체력 0 · 치료비 3만원 · 당일 오픈런 불가.<br><br>'+
