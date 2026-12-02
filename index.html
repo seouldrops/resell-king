@@ -724,6 +724,7 @@ var CHARS={
     staminaMul:0.7,brandBonus:{yeezy:0.10},exclusive:'yeezy',
     exclLabel:'아디다스 이지 라인 · 폴스미스 남방',aiBase:0.58,
     job:{name:'쿠팡 물류센터 야간 피킹',icon:'📦',pay:130000,stam:35,desc:'야간 피킹·상하차 한 타임 — 체력을 크게 쓰지만 현금이 들어옵니다'},
+    job2:{name:'공사장 신호수',icon:'🚧',pay:95000,stam:22,desc:'도로 공사 현장 신호수 — 하루 중일 서서 팔을 드는 일, 체력 부담은 덜하다'},
     food:{name:'백종원 밀키트',icon:'🍲',cost:5000,heal:35,img:'meal',sickType:'stam',sickName:'배탈',sickIcon:'🤢',
       sickMsg:'밀키트를 3끼나 퍼먹었습니다. 위가 뒤집혀 화장실에서 나오지 못하고 있습니다.',sickEff:'오늘 오픈런 체력 소모 +4',desc:'백종원이 만든 밀키트로 든든하게 한 끼! 체력 회복'},
     gear:{name:'프라다 백팩',icon:'🎒',short:'검수 페널티 확률 -8%p · 체력 소모 -30%',
@@ -735,6 +736,7 @@ var CHARS={
     staminaMul:1.0,brandBonus:{nike:0.06},exclusive:'royaltoe',
     exclLabel:'조던 1 로얄토 (250 · 555088-041) · 지샥 MR-G (MRG-BF1000EB-1ADR)',aiBase:0.58,
     job:{name:'여수 공장 특근',icon:'🏭',pay:160000,stam:40,desc:'여수 공장 현장 특근 — 왕복이 멀어 체력 소모가 크지만 보수가 좋습니다'},
+    job2:{name:'컴퓨터 지도 표시 노가다',icon:'🗺️',pay:110000,stam:25,desc:'지도에 핀 찍고 라벨링하는 단순 반복 — 앉아서 하지만 눈과 손목이 남아나지 않는다'},
     food:{name:'개구리 튀김',icon:'🍗',cost:5000,heal:30,img:'frog',sickType:'zone',sickName:'통풍',sickIcon:'🦶',
       sickMsg:'개구리 튀김을 너무 많이 먹었습니다. 요산 수치가 폭발해 엄지발가락이 욱신거립니다.',sickEff:'오늘 오픈런 존 판정 -6%p',desc:'지찬수 특제 개구리 튀김으로 단백질 보충! 체력 회복'},
     gear:{name:'조던',icon:'👟',short:'나이키 라인 기동력 · 검수 통과 보너스',
@@ -763,7 +765,7 @@ var S={
   prices:{},hist:{},chg:{},forecast:[],drops:[],inv:[],rivalInv:[],
   logs:[],trades:[],buys:0,selChar:null,muted:false,busy:false,tab:'home',
   runStats:{runs:0,ok:0},careKits:0,weather:null,pendingSale:null,vehicle:'walk',jobUsed:false,
-  lux:[],luxLoss:0,luxTries:0,luxWins:0,scamLog:[],pendingLux:null,mealToday:0,mealSick:false
+  lux:[],luxLoss:0,luxTries:0,luxWins:0,scamLog:[],pendingLux:null,mealToday:0,mealSick:false,freezerUsed:false,injured:false,job2Used:false,bulk:null,loans:[]
 };
 
 var LSKEY='resellking_v1';
@@ -774,7 +776,7 @@ function save(){
       stamina:S.stamina,passes:S.passes,prices:S.prices,hist:S.hist,chg:S.chg,forecast:S.forecast,drops:S.drops,
       inv:S.inv,rivalInv:S.rivalInv,logs:S.logs,trades:S.trades,buys:S.buys,muted:S.muted,runStats:S.runStats,
       careKits:S.careKits,weather:S.weather,deck:S.deck,deckIdx:S.deckIdx,vehicle:S.vehicle,jobUsed:S.jobUsed,
-      lux:S.lux,luxLoss:S.luxLoss,luxTries:S.luxTries,luxWins:S.luxWins,scamLog:S.scamLog,mealToday:S.mealToday,mealSick:S.mealSick
+      lux:S.lux,luxLoss:S.luxLoss,luxTries:S.luxTries,luxWins:S.luxWins,scamLog:S.scamLog,mealToday:S.mealToday,mealSick:S.mealSick,freezerUsed:S.freezerUsed,injured:S.injured,job2Used:S.job2Used,bulk:S.bulk,loans:S.loans
     }));
   }catch(e){}
 }
@@ -802,7 +804,19 @@ function invValue(inv,charObj){
   }
   return t;
 }
-function myTotal(){return S.cash+invValue(S.inv,S.char);}
+var LOAN_RATE=0.30, LOAN_TERM=2;
+function loanDebt(){var t=0; var L=S.loans||[]; for(var i=0;i<L.length;i++) t+=L[i].repay; return t;}
+function takeLoan(amount){
+  if(!amount||amount<=0) return;
+  if(!S.loans) S.loans=[];
+  if(S.loans.length>=2){ toast('카드론은 동시에 2건까지만 가능합니다.'); return; }
+  S.cash+=amount;
+  S.loans.push({id:uid(),principal:amount,repay:Math.round(amount*(1+LOAN_RATE)),due:S.day+LOAN_TERM});
+  SFX.coin();
+  toast('💳 카드론 '+fmt(amount)+'원 실행 — '+LOAN_TERM+'일 뒤 '+fmt(Math.round(amount*(1+LOAN_RATE)))+'원 상환','ok');
+  render();
+}
+function myTotal(){return S.cash+invValue(S.inv,S.char)-loanDebt();}
 function rivalTotal(){return S.rivalCash+invValue(S.rivalInv,S.rival);}
 /* 아이템 가격대별 오픈런 추가 체력 소모 */
 function staminaExtra(it){
@@ -893,6 +907,31 @@ function genLux(){
   }
   S.lux=out;
 }
+function genBulk(){
+  var k=S.char?S.char.key:'yoon';
+  var pool=k==='yoon'?['yzy_350','yzy_700','yzy_slide']:['foam_royal','foam_galaxy'];
+  if(Math.random()<0.3){ S.bulk=null; return; }        /* 하루 70% 확률로 등장 */
+  var id=pick(pool), qty=ri(3,5);
+  var unit=Math.round(CAT[id].msrp*(0.95+Math.random()*0.08)/1000)*1000;
+  S.bulk={itemId:id,qty:qty,unit:unit,done:false};
+}
+function doBulkBuy(){
+  var B=S.bulk; if(!B||B.done) return;
+  var it=CAT[B.itemId], total=B.unit*B.qty;
+  if(S.cash<total){ toast('현금이 부족합니다 — 총 '+fmt(total)+'원 필요'); return; }
+  S.cash-=total;
+  addLot(S.inv,it.id,B.unit,S.day,'mint');
+  for(var i=0;i<S.inv.length;i++){ if(S.inv[i].itemId===it.id&&S.inv[i].buy===B.unit) S.inv[i].qty+=B.qty-1; }
+  S.buys+=B.qty; B.done=true;
+  SFX.coin();
+  var h='<h2 style="color:#c6ff3d">🔥 대량구매 성사</h2><div class="sub">'+S.char.name+' 전용 · '+it.name+' '+B.qty+'켤레</div>';
+  h+='<div class="line" style="margin-bottom:10px">창고 재고를 통째로 넘겼습니다. KREAM에 나눠 올려 대량 매도 차익을 노려 보세요.</div>';
+  h+='<div class="mbig"><span>묶음 단가</span><b>'+fmt(B.unit)+'원</b></div>';
+  h+='<div class="mbig"><span>총 결제</span><b style="color:#ff5f5f">-'+fmt(total)+'원</b></div>';
+  h+='<div class="mbig"><span>현재 시세</span><b>'+fmt(priceOf(it))+'원</b></div>';
+  h+='<button class="btn primary" style="width:100%;margin-top:12px" data-act="closemodal">확인</button>';
+  modal(h); render();
+}
 function genDrops(){
   if(!S.deck||!S.deck.length){S.deck=buildDeck();S.deckIdx=0;}
   var chosen=[]; var guard=0;
@@ -924,6 +963,7 @@ function genDrops(){
   out.sort(function(a,b){return a.time<b.time?-1:1;});
   S.drops=out;
   genLux();
+  genBulk();
 }
 
 /* ---------------- 새 게임 ---------------- */
@@ -934,7 +974,7 @@ function startGame(key){
   S.rivalCash=1200000+(S.rival.key==='ji'?200000:0);
   S.stamina=100; S.passes=0; S.inv=[]; S.rivalInv=[]; S.logs=[]; S.trades=[]; S.buys=0;
   S.runStats={runs:0,ok:0}; S.careKits=0; S.deck=buildDeck(); S.deckIdx=0; S.vehicle='walk'; S.jobUsed=false;
-  S.mealToday=0; S.mealSick=false;
+  S.mealToday=0; S.mealSick=false; S.freezerUsed=false; S.injured=false; S.job2Used=false; S.bulk=null; S.loans=[];
   initMarket(); genForecast(); genDrops();
   S.tab='home';
   save();
@@ -1012,11 +1052,35 @@ function renderHome(){
     '<div class="stat"><span class="lb">재고 평가액</span><span class="vl">'+fmt(iv)+'<small>원</small></span></div>'+
     '<div class="stat"><span class="lb">보유 아이템</span><span class="vl">'+S.inv.reduce(function(a,l){return a+l.qty;},0)+'<small>점</small></span></div>'+
   '</div>';
+  html+='<div class="card" style="padding:10px 12px"><h3>💳 카드론 <span class="hint">이자 30% · 2일 만기</span></h3>';
+  var LNs=S.loans||[];
+  if(LNs.length){
+    for(var Lk=0;Lk<LNs.length;Lk++){
+      var LN=LNs[Lk];
+      html+='<div class="line" style="font-size:11px">원금 <b>'+fmt(LN.principal)+'원</b> → 상환 <b style="color:#ff9b9b">'+fmt(LN.repay)+'원</b> · <b style="color:#ffcf4a">D-'+Math.max(0,LN.due-S.day)+'</b> (DAY '+LN.due+')</div>';
+    }
+  }else{
+    html+='<div class="line muted" style="font-size:11px">대출 없음 · 급하면 지금 땡겨 쓸 수 있습니다 (총자산에서 원리금 차감)</div>';
+  }
+  html+='<div class="act" style="margin-top:8px">';
+  var AMTS=[500000,1000000,2000000];
+  for(var Ai=0;Ai<AMTS.length;Ai++){
+    html+='<button class="btn sm '+(LNs.length<2?'ghost':'')+'" data-act="loan" data-amt="'+AMTS[Ai]+'" '+(LNs.length<2?'':'disabled')+'>'+fmt(AMTS[Ai]/10000)+'만 빌리기</button>';
+  }
+  html+='</div></div>';
 
   var jb=S.char.job, canJob=!S.jobUsed&&S.stamina>=jb.stam;
   html+='<div class="jobrow'+(S.jobUsed?' done':'')+'"><span class="fi">'+jb.icon+'</span><div class="ft">'+
     '<b>'+jb.name+' <span style="color:#ffcf4a">+'+fmt(jb.pay)+'원</span></b><span>'+(S.jobUsed?'오늘은 이미 일했습니다':jb.desc+' · 체력 -'+jb.stam)+'</span></div>'+
     '<button class="btn sm '+(canJob?'gold':'')+'" data-act="job" '+(canJob?'':'disabled')+'>'+(S.jobUsed?'완료':'일하기')+'</button></div>';
+  var j2=S.char.job2, canJ2=!S.job2Used&&S.stamina>=j2.stam;
+  html+='<div class="jobrow'+(S.job2Used?' done':'')+'"><span class="fi">'+j2.icon+'</span><div class="ft">'+
+    '<b>'+j2.name+' <span style="color:#ffcf4a">+'+fmt(j2.pay)+'원</span></b><span>'+(S.job2Used?'오늘은 이미 일했습니다':j2.desc+' · 체력 -'+j2.stam)+'</span></div>'+
+    '<button class="btn sm '+(canJ2?'gold':'')+'" data-act="job2" '+(canJ2?'':'disabled')+'>'+(S.job2Used?'완료':'일하기')+'</button></div>';
+  var canFz=!S.freezerUsed&&S.stamina>=FREEZER.stam;
+  html+='<div class="jobrow'+(S.freezerUsed?' done':'')+'" style="background:linear-gradient(90deg,rgba(120,200,255,.14),rgba(120,200,255,.02));border-color:rgba(120,200,255,.32)"><span class="fi">🧊</span><div class="ft">'+
+    '<b>쿠팡 냉동창고 <span style="color:#ffcf4a">+'+fmt(FREEZER.pay)+'원</span></b><span>'+(S.freezerUsed?(S.injured?'부상 — 오늘 오픈런 불가':'오늘은 이미 다녀왔습니다'):FREEZER.desc+' · 체력 -'+FREEZER.stam+' · 부상 35%')+'</span></div>'+
+    '<button class="btn sm '+(canFz?'gold':'')+'" data-act="freezer" '+(canFz?'':'disabled')+'>'+(S.freezerUsed?'완료':'일하기')+'</button></div>';
   var fd0=S.char.food;
   var mn0=S.mealToday||0;
   var eatHint='오늘 '+mn0+'회 섭취'+(mn0>=2?' · 3회부터 과식 위험('+fd0.sickIcon+' '+fd0.sickName+')':'');
@@ -1067,6 +1131,22 @@ function lockWho(it){
 
 function renderDrops(){
   var html='<div class="vtitle">오늘의 오픈런 <span>DAY '+S.day+' / 14</span></div>';
+  var BB=S.bulk;
+  if(BB&&!BB.done){
+    var bIt=CAT[BB.itemId], btotal=BB.unit*BB.qty, bName=(bIt.brand==='yeezy'?'이지 부스트':'에어 폼포짓');
+    html+='<div class="lux" style="border-color:rgba(255,140,60,.55)">'+
+      '<div class="lrow">'+thumb(bIt,'modthumb')+'<div class="lt">'+
+      '<div class="badge '+BRANDS[bIt.brand].cls+'" style="display:inline-block;margin-bottom:4px">'+BRANDS[bIt.brand].name+'</div>'+
+      '<div class="ln">🔥 '+bName+' 대량구매 찬스</div>'+
+      '<div class="seller">'+S.char.name+' 전용 · 오늘만 · '+BB.qty+'켤레 묶음</div>'+
+      '<div class="num">묶음가 <b>'+fmt(btotal)+'원</b> <s>정가 '+fmt(bIt.msrp*BB.qty)+'원</s></div>'+
+      '<div class="num" style="font-size:9.5px">켤레당 '+fmt(BB.unit)+'원 · 현재 시세 '+fmt(priceOf(bIt))+'원</div>'+
+      '</div></div>'+
+      '<div class="act"><button class="btn '+(S.cash>=btotal?'gold':'')+'" data-act="bulkbuy" '+(S.cash>=btotal?'':'disabled')+'>'+
+      (S.cash>=btotal?'일괄 구매 '+fmt(btotal)+'원':'현금 부족')+'</button></div></div>';
+  }else if(BB&&BB.done){
+    html+='<div class="muted" style="font-size:10.5px;padding:0 4px 6px">🔥 오늘의 대량구매 찬스는 이미 사용했습니다.</div>';
+  }
   for(var i=0;i<S.drops.length;i++) html+=dropCard(S.drops[i]);
   html+='<div class="muted" style="font-size:10.5px;line-height:1.6;padding:6px 4px 4px">'+
     '· 나이키·조던 라인은 모두 <b>이태원 나이키</b> 매장 발매입니다.<br>'+
@@ -1358,6 +1438,10 @@ document.addEventListener('click',function(e){
   else if(act==='rabbit'){ openRabbit(); }
   else if(act==='rabbitbuy'){ doRabbitBuy(el.dataset.id); }
   else if(act==='job'){ doJob(); }
+  else if(act==='job2'){ doJob2(); }
+  else if(act==='freezer'){ doFreezer(); }
+  else if(act==='bulkbuy'){ doBulkBuy(); }
+  else if(act==='loan'){ takeLoan(Number(el.dataset.amt)); }
   else if(act==='buy-pass'){ buyPass(); }
   else if(act==='buy-care'){ buyCare(); }
   else if(act==='luxbuy'){ buyLux(el.dataset.uid); }
@@ -1463,6 +1547,41 @@ function sellLot(uid,all,useCare){
   render();
 }
 
+function doJob2(){
+  var jb=S.char.job2;
+  if(S.job2Used) { toast('오늘은 이미 일했습니다.'); return; }
+  if(S.stamina<jb.stam){ toast('체력이 부족해 일할 수 없습니다.'); return; }
+  S.stamina=clamp(S.stamina-jb.stam,0,100);
+  S.cash+=jb.pay;
+  S.job2Used=true;
+  SFX.coin();
+  toast(jb.icon+' '+jb.name+' — 일당 +'+won(jb.pay),'ok');
+  render();
+}
+var FREEZER={name:'쿠팡 냉동창고 (냉동 피킹·상하차)',icon:'🧊',pay:260000,stam:65,injury:0.35,fee:30000,
+  desc:'영하 25도 냉동 피킹·상하차 — 보상은 큰 대신 동상·허리 부상 위험'};
+function doFreezer(){
+  if(S.freezerUsed){ toast('오늘은 이미 냉동창고에 다녀왔습니다.'); return; }
+  if(S.stamina<FREEZER.stam){ toast('체력이 부족해 냉동창고를 갈 수 없습니다.'); return; }
+  S.stamina=clamp(S.stamina-FREEZER.stam,0,100);
+  S.cash+=FREEZER.pay;
+  S.freezerUsed=true;
+  if(Math.random()<FREEZER.injury){
+    var fee=Math.min(S.cash,FREEZER.fee);
+    S.cash-=fee; S.stamina=0; S.injured=true;
+    SFX.lose();
+    var h='<h2 style="color:#ff7d7d">🧊 부상 — 강제 휴식</h2><div class="sub">쿠팡 냉동창고 · 냉동 피킹</div>';
+    h+='<div class="line" style="margin-bottom:10px">손가락에 감각이 없고 허리가 들렸습니다. 일당은 받았지만 오늘 오픈런은 글렀습니다.</div>';
+    h+='<div class="mbig"><span>일당</span><b style="color:#c6ff3d">+'+fmt(FREEZER.pay)+'원</b></div>';
+    h+='<div class="mbig"><span>치료비</span><b style="color:#ff5f5f">-'+fmt(fee)+'원</b></div>';
+    h+='<div class="mbig"><span>오늘 상태</span><b style="color:#ff9b9b">부상 · 오픈런 불가</b></div>';
+    h+='<button class="btn primary" style="width:100%;margin-top:12px" data-act="closemodal">확인</button>';
+    modal(h); render(); return;
+  }
+  SFX.coin();
+  toast('🧊 냉동창고 일당 +'+won(FREEZER.pay),'ok');
+  render();
+}
 function doJob(){
   var jb=S.char.job;
   if(S.jobUsed) { toast('오늘은 이미 일했습니다.'); return; }
@@ -1661,9 +1780,20 @@ function nextDay(){
   if(S.day>=14){ finishGame(); return; }
   rollPrices();
   S.day++;
+  if(S.loans&&S.loans.length){
+    var keep=[];
+    for(var li=0;li<S.loans.length;li++){
+      var L=S.loans[li];
+      if(S.day>=L.due){
+        S.cash-=L.repay;
+        toast('💳 카드론 만기 상환 -'+fmt(L.repay)+'원'+(S.cash<0?' (잔액 부족 · 적자)':''),'bad');
+      }else keep.push(L);
+    }
+    S.loans=keep;
+  }
   S.stamina=clamp(S.stamina+40,0,100);
   S.jobUsed=false;
-  S.mealToday=0; S.mealSick=false;
+  S.mealToday=0; S.mealSick=false; S.freezerUsed=false; S.injured=false; S.job2Used=false; S.bulk=null;
   genForecast();
   genDrops();
   S.tab='home';
@@ -2294,7 +2424,7 @@ function showHelp(){
     '4) 보관함에서 시세를 보고 팔거나 홀딩하세요. 뉴스는 <b>내일 시세</b>에 반영됩니다.<br>'+
     '5) 판매는 <b>KREAM 검수</b>를 거칩니다. 박스 상태·장마·기본 장착템에 따라 10~15% 검수 페널티가 붙거나 반송됩니다. 판매 내역에 그대로 표시됩니다.<br>'+
     '6) 하루 마감을 누르면 라이벌의 하루가 공개됩니다. 14일 뒤 총자산(현금+재고 평가)으로 승패.<br><br>'+
-'<b>일당</b><br>· 하루 한 번, 체력을 써서 현금을 법니다. 윤게이 → 쿠팡 물류센터(13만원/체력35), 지찬수 → 여수 공장 특근(16만원/체력40)<br><br>'+
+'<b>일당</b><br>· 하루 한 번, 체력을 써서 현금을 법니다. 윤게이 → 쿠팡 물류센터(13만원/체력35) · 공사장 신호수(9.5만원/체력22), 지찬수 → 여수 공장 특근(16만원/체력40) · 컴퓨터 지도 표시 노가다(11만원/체력25).<br>· 둘 다 가능한 공통 고수익: <b>🧊 쿠팡 냉동창고</b>(26만원/체력65) — 35% 확률로 부상(동상·허리)으로 체력 0 · 치료비 3만원 · 당일 오픈런 불가.<br><br>'+
     '<b>체력 회복 · 과식 주의</b><br>· 윤게이 → 🍲 백종원 밀키트(체력 +35), 지찬수 → 🍗 개구리 튀김(체력 +30). <b>하루 2회까지 정상 회복</b>.<br>· 3회째부터 과식 부작용 — 3회 40%, 4회부터 75% 확률. 윤게이는 <b>🤢 배탈</b>(체력 -20 · 약값 8,000원 · 오늘 오픈런 체력 소모 +4), 지찬수는 <b>🦶 통풍</b>(체력 -20 · 병원비 8,000원 · 오늘 초록 존 판정 -6%p).<br><br>'+
     '<b>체력 소모</b><br>· 오픈런 1회 기본 18(캐릭터·이동수단 보정). <b>아이템 가격이 비쌀수록 추가로 듭니다</b> — 15만원 미만 +0, 15~40만원 +3, 40~100만원 +7, 100~300만원 +11, 300만원 이상(지샥 MR-G 등) +17.<br><br>'+
     '<b>이동수단</b><br>· 오픈런마다 교통비/유류비가 나가고, 차량은 체력·존 판정·박스 보호를 보정합니다.<br>· 지찬수: GV80 · 렉서스 ES · 시빅 · 어코드 / 윤게이: 미니쿠퍼 · 랭글러 · NF소나타 / 공통: 710번 · 567번 버스<br>· 출발지는 윤게이 <b>성남</b>(분당·판교), 지찬수 <b>일산</b>(고양) — 매장까지 거리가 멀수록 유류비가 커집니다. 송파·잠실은 성남 17~18km / 일산 40~41km, 명동·남대문은 성남 27~28km / 일산 24~25km, 홍대는 성남 31km / 일산 20km.<br>· 도보·지하철은 무료, 버스는 기본 1,500원에 10km 초과분 5km당 100원이 붙습니다.<br><br>'+
@@ -2306,6 +2436,8 @@ function showHelp(){
     '<b>현장 돌발 상황</b><br>· 매번 다릅니다 — 한파(체력 +4) · 폭우(체력 +3) · 리셀러 단속(커트라인 +6) · 선착순→번호표 변경(미니게임 변경) · 앞사람 이탈(커트라인 -8).<br><br>'+
     '<b>🏕️ 전날 밤 텐트 대기</b><br>· 40만원 이상 또는 경쟁 3단계 드랍은 전날 밤 텐트를 칠 수 있습니다 — 체력 -20 · 캠프팅 비용 20,000원을 더 쓰는 대신 커트라인 -18, 존 확대, 목표 횟수 완화로 거의 확정 선점.<br>· 밤샘 중 경비원 퇴거 경고 · 비 새는 텐트 · 옆 텐트 시벼 같은 돌발 상황이 생길 수 있습니다.<br><br>'+
     '<b>🐇 토끼홈 미국 직구</b><br>· 상점 탭에서 폴로 랠프로렌 · 타미힐피거나 국내 정가 45~65% 직구 특가로 구매 — 체력·교통비 없이 온라인.<br>· 25% 확률로 배대지 먹튀(결제금 전액 손실), 정상 발송돼도 35% 확률로 통관 관세·부가세(구매가의 20~30%)가 붙습니다.<br><br>'+
+    '<b>🔥 대량구매 찬스 (캐릭터 전용)</b><br>· 하루 70% 확률로 뜨고 그날 안에만 구매 가능 — 윤게이는 이지 부스트(350·700·슬라이드), 지찬수는 에어 폼포짓(로열·갤럭시)를 3~5켤레 묶음으로 정가 대비 95~103% 단가에 일괄 매입.<br>· 성공하면 보관함에 그 수량만큼 들어와 KREAM에 나눠 팔 수 있습니다. 체력 소모 없음.<br><br>'+
+    '<b>💳 카드론</b><br>· 홈 자금 카드에서 50만·100만·200만원을 빌릴 수 있습니다 (동시 2건까지). 이자율 30%, 2일 뒤 만기일에 원금+이자가 현금에서 자동 상환됩니다.<br>· 만기일에 현금이 모자라면 잔액이 마이너스(적자)가 됩니다. 총자산에서는 미상환 원리금을 부채로 빼기 때문에 마지막 날 카드론으로 1등하는 꼼수는 통하지 않습니다.<br><br>'+
     '<b>중고나라 급매</b><br>· 구찌·프라다·루이비통·샤넬·에르메스·디올·발렌시아가·보테가베네타·롤렉스·까르띠에·버버리·고야드·톰브라운·몽클레어 14개 브랜드, 26종(가방·지갑·시계·스니커즈·아우터)의 급매가 하루 <b>6~8건</b> 무작위로 올라옵니다. 시세 대비 66~82% 싸지만 <b>사기 위험 55~65%</b> — 걸리면 결제금액 전액 손실, 성공하면 큰 차익.<br>· 명품은 크림 검수에서 가품 의심 페널티(+12%p)를 받습니다.'+
     '</div><button class="btn primary" style="width:100%;margin-top:14px" data-act="closemodal">닫기</button>');
 }
