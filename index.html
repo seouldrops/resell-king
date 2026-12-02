@@ -98,12 +98,6 @@ iframe{display:none}
   background:linear-gradient(180deg,#d6ff70,#a8e51f);letter-spacing:-.3px}
 .cta:disabled{background:#232c3c;color:#5c6779}
 .ghostlink{display:block;width:100%;margin-top:10px;background:none;border:0;color:var(--mut);font-size:11.5px;text-decoration:underline}
-/* 홈 하단 세이브 백업: 시선을 끌지 않는 슬림 칩 */
-.bkrow{display:flex;justify-content:flex-end;margin-top:5px}
-.bkchip{display:inline-flex;align-items:center;gap:4px;width:auto;height:auto;margin:0;padding:5px 10px;border-radius:999px;
-  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);color:#7d8aa3;
-  font-size:10.5px;font-weight:700;line-height:1.1;letter-spacing:.1px;text-decoration:none;-webkit-tap-highlight-color:transparent}
-.bkchip:active{background:rgba(255,255,255,.1);color:#cfd8e8}
 /* ---------- header ---------- */
 #hdr{flex:0 0 auto;padding:10px 14px 10px;background:linear-gradient(180deg,#0f1520,#0b0f18);border-bottom:1px solid #1b2334}
 .hrow{display:flex;align-items:center;gap:8px}
@@ -2153,7 +2147,6 @@ function renderHome(){
   html+='<div class="homefoot">';
   if(!(S.maxDays>0)) html+='<button class="btn ghost" style="width:100%;margin-bottom:8px" data-act="settle">🏁 무한 모드 — 지금 시즌 정산하기</button>';
   html+='<button class="btn primary" style="width:100%;min-height:54px;font-size:15px" data-act="endday">하루 마감 →  라이벌 리포트</button>';
-  html+='<div class="bkrow"><button class="bkchip" data-act="savebackup">💾 세이브 백업</button></div>';
   html+='</div>';
   $('#view-home').innerHTML=html;
 }
@@ -4224,7 +4217,7 @@ function showHelp(){
     '<b>💳 카드론</b><br>· 홈 자금 카드에서 50만·100만·200만원을 빌릴 수 있습니다 (동시 2건까지). 이자율 <b>1일 10%</b>로 2일 만기(총 20%) — 100만원을 빌리면 2일 뒤 원금 100만원 + 이자 20만원 = 120만원이 자동 상환됩니다.<br>· <b>조기 상환</b>: 홈 카드론 카드의 <b>즉시 상환</b> 버튼으로 언제든 갚을 수 있습니다. 당일이든 1일이 지났든 <b>1일치 이자 10%</b>(100만원 → 110만원)만 내고, 2일 만기까지 두면 20%가 적용됩니다.<br>· 만기일에 현금이 모자라면 잔액이 마이너스(적자)가 됩니다. 총자산에서는 미상환 원리금을 부채로 빼기 때문에 마지막 날 카드론으로 1등하는 꼼수는 통하지 않습니다.<br><br>'+
     '<b>중고나라 급매</b><br>· 구찌·프라다·루이비통·샤넬·에르메스·디올·발렌시아가·보테가베네타·롤렉스·까르띠에·버버리·고야드·톰브라운·몽클레어 14개 브랜드, 26종(가방·지갑·시계·스니커즈·아우터)의 급매가 하루 <b>6~8건</b> 무작위로 올라옵니다. 시세 대비 30~45% 싸지만(시세의 55~70%) <b>사기 위험 55~65%</b> — 걸리면 결제금액 전액 손실, 성공하면 큰 차익.<br>· 명품은 크림 검수에서 가품 의심 페널티(+12%p)를 받습니다.'+
     '<b>♾️ 시즌 길이 · 무한 모드</b><br>· 새 게임은 <b>14일</b> 시즌으로 시작합니다. 14일째 마감 뒤 <b>최종 정산</b> 화면에서 <b>♾️ 무한 모드로 계속하기</b>를 누르면 자산·재고·차량·라이벌을 그대로 이어 <b>DAY 15부터</b> 계속합니다.<br>· 무한 모드에서는 상단 DAY 표시가 <b>· ♾️ 무한</b>으로 바뀌고, 홈 아래 <b>시즌 정산하기</b>로 원할 때 순위를 확정할 수 있습니다.<br><br>'+
-    '<b>💾 세이브 백업</b><br>· 진행 상황은 브라우저 저장소(localStorage)와 <b>IndexedDB</b>에 이중 저장되고, 저장이 비면 백업에서 자동 복구를 시도합니다.<br>· 타이틀·홈·도움말의 <b>💾 세이브 백업</b>에서 코드를 복사해 두면 브라우저를 바꿔도 코드를 붙여넣어 복원할 수 있습니다. 진행 중에 새 필드가 추가돼도 기존 세이브는 초기화되지 않고 기본값과 병합됩니다.'+
+    '<b>💾 세이브 백업</b><br>· 진행 상황은 브라우저 저장소(localStorage)와 <b>IndexedDB</b>에 이중 저장되고, 저장이 비면 백업에서 자동 복구를 시도합니다.<br>· 타이틀·도움말의 <b>💾 세이브 백업</b>에서 코드를 복사해 두면 브라우저를 바꿔도 코드를 붙여넣어 복원할 수 있습니다. 진행 중에 새 필드가 추가돼도 기존 세이브는 초기화되지 않고 기본값과 병합됩니다.'+
     '</div><button class="btn ghost" style="width:100%;margin-top:10px" data-act="savebackup">💾 세이브 백업 / 코드로 불러오기</button><button class="btn primary" style="width:100%;margin-top:8px" data-act="closemodal">닫기</button>');
 }
 
