@@ -176,6 +176,8 @@ iframe{display:none}
   padding:11px 12px 12px;margin-bottom:10px;overflow:hidden}
 .drop.done{opacity:.62}
 .drop.locked{background:linear-gradient(180deg,#1a1520,#121016);border-color:#3a2b3f}
+.drop.closed{opacity:.6;background:linear-gradient(180deg,#141a25,#0f1319);border-color:#232c3d}
+.drop.closed .time{background:#57627a;color:#0a0e16}
 .drop .top{display:flex;align-items:center;gap:7px;font-size:9.5px;color:var(--mut);margin-bottom:6px}
 .drop .time{font-weight:900;color:#0a0e16;background:#c3cbdb;border-radius:6px;padding:2px 6px}
 .drop .store{font-weight:800;color:#dfe6f2}
@@ -1593,6 +1595,8 @@ var DAY_START=420, DAY_END=1320;
 function pad2(n){ return (n<10?'0':'')+n; }
 function clockStr(m){ m=Math.max(0,Math.round(m==null?(S.clock||0):m)); var h=Math.floor(m/60)%24, mm=m%60; return pad2(h)+':'+pad2(mm); }
 function timeToMin(t){ var p=String(t||'08:00').split(':'); return (Number(p[0])||0)*60+(Number(p[1])||0); }
+/* 오픈 마감 판정 — 현재 시각이 드랍의 오픈(마감) 시각을 이미 넘겼으면 참가할 수 없다 */
+function dropClosed(d){ return (S.clock||0)>timeToMin(d.time); }
 function addClock(min){ S.clock=Math.min(DAY_END,Math.max(0,(S.clock==null?DAY_START:S.clock)+min)); }
 /* 이동수단별 평균 속도(km/h) — 도보·지하철 느림 < 버스 < 자전거/킥보드 < 바이크 < 자차 */
 var VEH_SPEED={walk:18,bus710:20,bus567:20,mini:28,wrangler:24,sonata:27,gv80:26,es:27,civic:30,accord:28,civic_q:30,benz_e:30,carnival:26,ebike:22,honda_bike:34,scooter:19};
@@ -2007,7 +2011,8 @@ function renderHome(){
   var me=myTotal(),iv=invValue(S.inv,S.char);
   var left=S.drops.filter(function(d){return !d.done;}).length;
   var lockCount=S.drops.filter(function(d){return !d.done&&isLocked(d);}).length;
-  var plays=S.drops.filter(function(d){return !d.done&&!isLocked(d);}).length;
+  var closeCount=S.drops.filter(function(d){return !d.done&&!isLocked(d)&&dropClosed(d);}).length;
+  var plays=S.drops.filter(function(d){return !d.done&&!isLocked(d)&&!dropClosed(d);}).length;
   var html='';
 
   html+='<div class="gearrow">'+S.char.gear.icon+' 기본 장착: <b>'+S.char.gear.name+'</b><span>'+S.char.gear.short+'</span></div>';
@@ -2070,7 +2075,7 @@ function renderHome(){
   html+='</ul></div>';
 
   html+='<div class="card"><h3>👟 오늘의 오픈런 <span class="hint">'+S.drops.length+'개 드랍</span></h3>'+
-    '<div class="line">현재 <b>⏰ '+clockStr()+'</b> · 영업 07:00~22:00 (남은 '+Math.max(0,DAY_END-(S.clock||0))+'분)<br>참여 가능 <b>'+plays+'건</b> · 잠금 '+(lockCount)+'건 · 완료 '+S.drops.filter(function(d){return d.done;}).length+'건<br>'+
+    '<div class="line">현재 <b>⏰ '+clockStr()+'</b> · 영업 07:00~22:00 (남은 '+Math.max(0,DAY_END-(S.clock||0))+'분)<br>참여 가능 <b>'+plays+'건</b> · 마감 '+(closeCount)+'건 · 잠금 '+(lockCount)+'건 · 완료 '+S.drops.filter(function(d){return d.done;}).length+'건<br>'+
     '체력 1회당 <b>'+dropStaminaRange()+'</b>(가격대별) · 보유 체력 <b>'+Math.round(S.stamina)+'</b></div>'+
     '<div class="act" style="margin-top:10px"><button class="btn primary" data-act="tab" data-tab="drop">드랍 라인 보기</button></div></div>';
 
@@ -2158,9 +2163,10 @@ function compStr(c){
 function dropCard(d){
   var it=CAT[d.itemId];
   var locked=isLocked(d);
+  var closed=dropClosed(d);
   var price=priceOf(it);
   var rate=price/d.msrp-1;
-  var cls='drop'+(d.done?' done':'')+(locked?' locked':'');
+  var cls='drop'+(d.done?' done':'')+(locked?' locked':'')+((closed&&!d.done&&!locked)?' closed':'');
   var h='<div class="'+cls+'">';
   h+='<div class="top"><span class="time">'+d.time+'</span><span class="store">'+BRANDS[it.brand].store+'</span>'+
      '<span class="comp">'+compStr(d.comp)+'</span></div>';
@@ -2173,7 +2179,11 @@ function dropCard(d){
   if(it.px) h+='<div class="pxwarn">⚠️ 남대문 PX 출처 · KREAM 검수 페널티 주의 (+20%p)</div>';
   h+='<div class="meta" style="color:#8fb7ff">📍 '+originName()+' 출발 약 '+storeKm(it.brand)+'km · '+(runCost(it)?'교통비 '+fmt(runCost(it))+'원':'지하철 무료')+'</div>';
   var eta=(S.clock||0)+travelBaseMin(it), openM=timeToMin(d.time), lateEta=eta>openM;
-  h+='<div class="meta" style="color:'+(lateEta?'#ff9b9b':'#8fa6bd')+'">⏰ 오픈 '+d.time+' · 지금 출발 시 도착 <b>'+clockStr(eta)+'</b>'+(lateEta?' — 지각 위험':'')+'</div>';
+  if(closed&&!d.done&&!locked){
+    h+='<div class="meta" style="color:#8b95a9">⏰ 오픈 마감 <b>'+d.time+'</b> 경과 · 현재 <b>'+clockStr()+'</b> — 참가 불가</div>';
+  }else{
+    h+='<div class="meta" style="color:'+(lateEta?'#ff9b9b':'#8fa6bd')+'">⏰ 오픈 '+d.time+' · 지금 출발 시 도착 <b>'+clockStr(eta)+'</b>'+(lateEta?' — 지각 위험':'')+'</div>';
+  }
   h+='<div class="meta" style="color:#c8b6ff">🎮 미니게임 · '+MGLABEL[d.mg||'timing']+'</div>';
   h+='</div></div>';
   h+='<div class="prow"><span>정가 <b>'+fmt(d.msrp)+'</b></span><span style="color:#5c6779">→</span>'+
@@ -2185,6 +2195,15 @@ function dropCard(d){
   }else if(d.done){
     var rmap={bought:'정가 구매 완료',resell:'리셀가 매입 완료',giveup:'참여 포기',fail:'줄서기 실패 · 품절'};
     h+='<div class="doneline">'+ (d.result==='bought'||d.result==='resell'?'✔ ':'✖ ') + (rmap[d.result]||'완료') +'</div>';
+  }else if(closed){
+    h+='<div class="act">'+
+      '<button class="btn primary" disabled>⏰ 마감됨 ('+d.time+')</button>'+
+      (S.passes>0?'<button class="btn sm" disabled>패스권 '+S.passes+'</button>':'')+
+    '</div>';
+    if(!isNowait(it)&&tentOk(it,d)){
+      h+='<div class="act" style="margin-top:6px"><button class="btn ghost" disabled>🏕️ 마감됨 · 텐트 대기 불가</button></div>';
+    }
+    h+='<div class="doneline" style="color:#8b95a9">⏰ 오픈 마감 '+d.time+'이 지나 참가할 수 없습니다.</div>';
   }else{
     var sc=staminaCost(it), rc=runCost(it);
     var canSt=S.stamina>=sc, canCash=S.cash>=d.msrp+rc;
@@ -2412,6 +2431,7 @@ function attemptRun(d, tent){
   var it=CAT[d.itemId];
   if(isLocked(d)){toast('전용 라인에는 입장할 수 없습니다.');return;}
   if(d.done){toast('이미 오늘 도전한 드랍입니다.');return;}
+  if(dropClosed(d)){ toast('⏰ 이미 오픈 마감된 드랍입니다','bad'); return; }
   if((S.clock||0)>=DAY_END){ toast('⏰ 오늘 영업이 끝났습니다 — 하루 마감을 눌러 주세요','bad'); return; }
   var sc=staminaCost(it)+(tent?tentStam():0), rc=runCost(it)+(tent?TENT_FEE:0);
   if(S.stamina<sc){toast(tent?'체력이 부족해 밤샘 대기를 할 수 없습니다.':'체력이 부족합니다.');return;}
@@ -2459,6 +2479,7 @@ function lateModal(plan){
 function usePass(d){
   if(S.passes<=0) return;
   if(d.done||isLocked(d)) return;
+  if(dropClosed(d)){ toast('⏰ 이미 오픈 마감된 드랍입니다','bad'); return; }
   if(S.cash<d.msrp+runCost(CAT[d.itemId])){toast('현금이 부족합니다.');return;}
   var it=CAT[d.itemId];
   var tm=travelBaseMin(it)+20;
@@ -2907,7 +2928,7 @@ function modal(html,cls,noBackdrop){
 function closeModal(){$('#modal-layer').classList.remove('on');$('#modal-layer').innerHTML='';}
 
 function askEndDay(){
-  var left=S.drops.filter(function(d){return !d.done&&!isLocked(d);}).length;
+  var left=S.drops.filter(function(d){return !d.done&&!isLocked(d)&&!dropClosed(d);}).length;
   modal('<h2>DAY '+S.day+' 마감</h2><div class="sub">'+(left>0?('아직 참여 가능한 드랍이 '+left+'건 남았습니다.'):'모든 드랍이 끝났습니다.')+'</div>'+
     '<div class="line" style="margin-bottom:14px">마감하면 라이벌의 오늘 활동이 공개되고, 뉴스가 시세에 반영된 채 다음 날이 시작됩니다.</div>'+
     '<button class="btn primary" style="width:100%" data-act="confirm-end">마감하고 라이벌 리포트 보기</button>'+
