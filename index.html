@@ -1263,6 +1263,38 @@ var CAT_MEGA={
 };
 for(var _mk in CAT_MEGA) CAT[_mk]=CAT_MEGA[_mk];
 
+/* ---------------- ✍️ 스포츠 스타 친필 사인 이벤트 ----------------
+   현역·방한 가능한 스포츠 스타(농구·야구) 아이템을 정가로 확보하면 35% 확률로
+   스타가 깜짝 방문(해외 스타는 방한)해 친필 사인 — 그 개체의 시세·가치가 +50%.
+   제외: 고인(코비 브라이언트) · nowait 함정템(호포드·루니·드러몬드·디안드레 조던) · 팀 캡 */
+var SIGN_EVENT_P=0.35, SIGN_VALUE_MUL=1.5;
+var SPORTS_STAR_MAP={
+  /* NBA · MLB (해외 스타 — 깜짝 방한) */
+  lbj_cle_jersey:{n:'르브론 제임스'}, lbj_limited_jersey:{n:'르브론 제임스'}, lbj21:{n:'르브론 제임스'}, lbj9_sb:{n:'르브론 제임스'},
+  harden_hou_jersey:{n:'제임스 하든'}, harden8:{n:'제임스 하든'},
+  tatum_bos_jersey:{n:'제이슨 테이텀'}, tatum2:{n:'제이슨 테이텀'}, tatum3:{n:'제이슨 테이텀'},
+  nba_naz_jersey:{n:'나즈 리드'}, nba_naz_towel:{n:'나즈 리드'},
+  nba_curry_jersey:{n:'스테픈 커리'}, curry4:{n:'스테픈 커리'}, curry_flow:{n:'스테픈 커리'},
+  curry_bros_limited:{n:'스테픈 & 세스 커리 형제'}, nba_seth_jersey:{n:'세스 커리'},
+  kd_limited_jersey:{n:'케빈 듀란트'},
+  nba_klay_jersey:{n:'클레이 탐슨'}, anta_kt9:{n:'클레이 탐슨'},
+  nba_lillard_jersey:{n:'데미안 릴라드'}, nba_butler_jersey:{n:'지미 버틀러'},
+  nba_giannis_jersey:{n:'야니스 아데토쿤보'}, zoom_freak:{n:'야니스 아데토쿤보'},
+  nba_edwards_jersey:{n:'앤서니 에드워즈'}, ae1:{n:'앤서니 에드워즈'},
+  nba_embiid_jersey:{n:'조엘 엠비드'}, embiid_one:{n:'조엘 엠비드'},
+  nba_sga_jersey:{n:'SGA 샤이 길저스-알렉산더'}, converse_shai:{n:'SGA 샤이 길저스-알렉산더'},
+  kbo_ohtani_jersey:{n:'오타니 쇼헤이'},
+  /* KBL · KBO (국내 스타 — 매장 깜짝 방문) */
+  kbl_ha_jersey:{n:'하승진',ko:true}, kbl_lee_jersey:{n:'이현중',ko:true},
+  kbl_heo_jersey:{n:'허재',ko:true}, kbl_han_jersey:{n:'한기범',ko:true}, kbl_seo_jersey:{n:'서장훈',ko:true},
+  kbo_choo_glove:{n:'추신수',ko:true}, kbo_lee_bat:{n:'이대호',ko:true}, kbo_ryu_jersey:{n:'류현진',ko:true}
+};
+function starOf(itemId){ return SPORTS_STAR_MAP[itemId]||null; }
+function signMsg(itemId){
+  var st=starOf(itemId); if(!st) return '';
+  return '✍️ '+st.n+(st.ko?' 매장 깜짝 방문':' 깜짝 방한')+'! 친필 사인을 받아 가치가 +50% 상승했습니다!';
+}
+
 /* 중고나라 급매 운영 상수 */
 var LUX_IDS=['gc_marmont','gc_lyton','pr_backpack','pr_wallet',
   'lou_neverfull','lou_speedy','lou_card','ch_classic','ch_woc','hm_birkin','hm_hclic',
@@ -1573,6 +1605,7 @@ function normSave(o){
   /* KREAM 반송 누적 횟수 — 구버전 세이브는 0 */
   out.inv.forEach(function(l){
     if(typeof l.kreamRejects!=='number'||!isFinite(l.kreamRejects)||l.kreamRejects<0) l.kreamRejects=0;
+    if(l.signed) l.signed=true;   /* ✍️ 친필 사인 개체 보존 */
   });
   out.drops=out.drops.filter(function(d){return d&&CAT[d.itemId];});
   /* 구버전 드랍 시각(06:00·20:30 등)은 새 영업시간(08:00~18:30)으로 보정 */
@@ -1617,16 +1650,23 @@ function load(){
 
 /* ---------------- 계산 ---------------- */
 function priceOf(it){return S.prices[it.id]||it.mkt;}
+/* ✍️ 친필 사인 로트는 시세·판매가·자산 평가 모두 1.5배 */
+function lotMul(lot){ return (lot&&lot.signed)?SIGN_VALUE_MUL:1; }
 function sellPriceOf(it){
   var b=S.char&&S.char.brandBonus[it.brand]?S.char.brandBonus[it.brand]:0;
   return Math.round(priceOf(it)*(1+b));
+}
+/* 로트 단위 시세 — 친필 사인 개체는 +50% */
+function lotSellPrice(lot){
+  var it=CAT[lot.itemId];
+  return Math.round(sellPriceOf(it)*lotMul(lot));
 }
 function invValue(inv,charObj){
   var t=0;
   for(var i=0;i<inv.length;i++){
     var it=CAT[inv[i].itemId];
     var b=charObj&&charObj.brandBonus[it.brand]?charObj.brandBonus[it.brand]:0;
-    t+=inv[i].qty*Math.round(priceOf(it)*(1+b));
+    t+=inv[i].qty*Math.round(priceOf(it)*(1+b)*(inv[i].signed?SIGN_VALUE_MUL:1));
   }
   return t;
 }
@@ -2023,8 +2063,8 @@ function doBulkBuy(){
   var it=CAT[B.itemId], total=B.unit*B.qty;
   if(S.cash<total){ toast('현금이 부족합니다 — 총 '+fmt(total)+'원 필요'); return; }
   S.cash-=total;
-  addLot(S.inv,it.id,B.unit,S.day,'mint');
-  for(var i=0;i<S.inv.length;i++){ if(S.inv[i].itemId===it.id&&S.inv[i].buy===B.unit) S.inv[i].qty+=B.qty-1; }
+  var bsg=addBoughtLot(S.inv,it.id,B.unit,S.day,'mint');
+  bsg.lot.qty+=B.qty-1;   /* addLot 이 돌려준 로트에 묶음 수량 합산 */
   S.buys+=B.qty; B.done=true;
   SFX.coin();
   var h='<h2 style="color:#c6ff3d">🔥 대량구매 성사</h2><div class="sub">'+S.char.name+' 전용 · '+it.name+' '+B.qty+'켤레</div>';
@@ -2032,6 +2072,7 @@ function doBulkBuy(){
   h+='<div class="mbig"><span>묶음 단가</span><b>'+fmt(B.unit)+'원</b></div>';
   h+='<div class="mbig"><span>총 결제</span><b style="color:#ff5f5f">-'+fmt(total)+'원</b></div>';
   h+='<div class="mbig"><span>현재 시세</span><b>'+fmt(priceOf(it))+'원</b></div>';
+  if(bsg.signed) h+='<div class="mbig"><span>✍️ 친필 사인</span><b style="color:#ffe07a">+50% · '+fmt(Math.round(sellPriceOf(it)*SIGN_VALUE_MUL))+'원</b></div>';
   h+='<button class="btn primary" style="width:100%;margin-top:12px" data-act="closemodal">확인</button>';
   modal(h); render();
 }
@@ -2438,12 +2479,13 @@ function renderInv(){
   }
   for(var i=0;i<S.inv.length;i++){
     var lot=S.inv[i],it=CAT[lot.itemId];
-    var sp=sellPriceOf(it);
+    var sp=lotSellPrice(lot);
     var rate=sp/lot.buy-1;
     var tot=sp*lot.qty;
     html+='<div class="lot">'+
       '<div class="l1">'+thumb(it,'lthumb')+'<span class="badge '+BRANDS[it.brand].cls+'">'+BRANDS[it.brand].name+'</span>'+
-      '<div class="lnm">'+it.name+(lot.qty>1?' <span style="color:#8b95a9">×'+lot.qty+'</span>':'')+(lot.rabbit?' <span style="font-size:9px;font-weight:800;color:#c8b6ff;border:1px solid #3a2f55;border-radius:5px;padding:0 3px;vertical-align:2px">🐇 직구</span>':'')+'</div></div>'+
+      '<div class="lnm">'+it.name+(lot.qty>1?' <span style="color:#8b95a9">×'+lot.qty+'</span>':'')+(lot.rabbit?' <span style="font-size:9px;font-weight:800;color:#c8b6ff;border:1px solid #3a2f55;border-radius:5px;padding:0 3px;vertical-align:2px">🐇 직구</span>':'')+
+      (lot.signed?' <span style="font-size:9px;font-weight:800;color:#ffe07a;border:1px solid #5a4a1f;border-radius:5px;padding:0 3px;vertical-align:2px">✍️ 친필 사인 +50%</span>':'')+'</div></div>'+
       '<div class="l2"><div class="prices">매입 <b>'+fmt(lot.buy)+'</b>원 · 시세 <b>'+fmt(sp)+'</b>원<br>'+
         '<span style="font-size:9.5px">DAY '+lot.day+' 매입 · 평가 '+fmt(tot)+'원</span><br>'+
         '<span style="font-size:9.5px">'+boxLabel(lot.box||'mint')+' · KREAM 검수 페널티 '+Math.round(sellRisk(lot,false)*100)+'%'+((lot.kreamRejects||0)?' · KREAM 반송 '+lot.kreamRejects+'/2':'')+'</span></div>'+
@@ -2469,6 +2511,7 @@ function renderInv(){
       (t.lost?' · <span style="color:#ff7979">사기 피해 '+t.lost+'점</span>':'')+
       (t.penalty?' · <span style="color:#ff7979">KREAM 검수 페널티 -'+t.penaltyPct+'% (-'+fmt(t.penalty)+'원)</span>':'')+
       (t.rejected?' · <span style="color:#ff7979">검수 불합격 반송 '+t.rejected+'점 · 상품 유지'+(t.returnFee?' · 반송비 -'+fmt(t.returnFee)+'원':'')+'</span>':'')+
+      (t.signed?' · <span style="color:#ffe07a">✍️ 친필 사인 +50%</span>':'')+
       (t.care?' · 케어 킷':'')+'</div></div>';
   }
   html+='</div>';
@@ -2596,13 +2639,38 @@ function doLuxBuy(u){
 }
 
 /* ---------------- 액션 ---------------- */
-function addLot(inv,itemId,price,day,box,rabbit){
-  var lot=null, rb=!!rabbit;
+function addLot(inv,itemId,price,day,box,rabbit,signed){
+  var lot=null, rb=!!rabbit, sg=!!signed;
   for(var i=0;i<inv.length;i++){
-    if(inv[i].itemId===itemId&&inv[i].buy===price&&(inv[i].box||'mint')===(box||'mint')&&!!inv[i].rabbit===rb){lot=inv[i];break;}
+    if(inv[i].itemId===itemId&&inv[i].buy===price&&(inv[i].box||'mint')===(box||'mint')&&!!inv[i].rabbit===rb&&!!inv[i].signed===sg){lot=inv[i];break;}
   }
   if(lot) lot.qty++;
-  else inv.push({uid:uid(),itemId:itemId,qty:1,buy:price,day:day,box:box||'mint',rabbit:rb?true:undefined});
+  else { lot={uid:uid(),itemId:itemId,qty:1,buy:price,day:day,box:box||'mint',rabbit:rb?true:undefined,signed:sg?true:undefined}; inv.push(lot); }
+  return lot;
+}
+/* 매장 정가 확보 — 스포츠 스타 아이템이면 35% 확률로 친필 사인(+50%) */
+function addBoughtLot(inv,itemId,price,day,box,rabbit){
+  var signed=!!starOf(itemId)&&Math.random()<SIGN_EVENT_P;
+  var lot=addLot(inv,itemId,price,day,box,rabbit,signed);
+  if(signed){
+    if(!S.logs) S.logs=[];
+    S.logs.push({day:S.day,event:'sign',itemId:itemId,msg:signMsg(itemId)});
+  }
+  return {lot:lot,signed:signed,msg:signed?signMsg(itemId):''};
+}
+/* 친필 사인 결과 모달 — 구매 직후 확실히 인지되도록 */
+function signModal(it,buy){
+  var st=starOf(it.id); if(!st) return;
+  SFX.coin();
+  var before=sellPriceOf(it), after=Math.round(before*SIGN_VALUE_MUL);
+  var h='<div class="modhd">'+thumb(it,'modthumb')+'<div class="modhead"><h2 style="color:#ffe07a;margin:0">✍️ 친필 사인 (+50%)</h2><div class="sub" style="margin:0">'+it.name+'</div></div></div>';
+  h+='<div class="line" style="margin-bottom:10px">'+st.n+(st.ko?', 매장 깜짝 방문!':', 깜짝 방한!')+' 방금 확보한 물건에 직접 친필 사인을 남기고 갔습니다.</div>';
+  if(buy) h+='<div class="mbig"><span>매입가</span><b>'+fmt(buy)+'원</b></div>';
+  h+='<div class="mbig"><span>사인 전 시세</span><b>'+fmt(before)+'원</b></div>';
+  h+='<div class="mbig"><span>사인 후 가치</span><b style="color:#ffe07a">+50% · '+fmt(after)+'원</b></div>';
+  h+='<div class="line" style="font-size:10.5px;margin-top:8px">이 개체는 보관함에서 <b>✍️ 친필 사인</b>으로 표시되고, 시세·평가액·판매가가 모두 1.5배로 계산됩니다.</div>';
+  h+='<button class="btn primary" style="width:100%;margin-top:12px" data-act="closemodal">확인</button>';
+  modal(h);
 }
 function markDrop(d,result){d.done=true;d.result=result;}
 
@@ -2688,12 +2756,14 @@ function attemptRun(d, tent, force){
   if(isNowait(it)){          /* 웨이팅 없음 → 지도 이동 후 미니게임 없이 즉시 구매 */
     if(plan.late){ lateModal(plan); markDrop(d,'fail'); render(); return; }
     S.cash-=d.msrp;
-    addLot(S.inv,it.id,d.msrp,S.day,'mint');
+    var nwsg=addBoughtLot(S.inv,it.id,d.msrp,S.day,'mint');
     S.buys++; S.runStats.ok++;
     markDrop(d,'bought');
     SFX.coin();
+    render();
+    if(nwsg.signed){ signModal(it,d.msrp); return; }
     toast('웨이팅 없음 — 줄 서지 않고 바로 구매 완료 ('+clockStr()+' 도착'+(plan.wait?' · '+d.time+' 오픈 대기':'')+')'+(evNotable(plan)?' · '+evBadgeText(plan.ev):''),'ok');
-    render(); return;
+    return;
   }
   S.traveling=true;
   showTravelOverlay(plan,function(){
@@ -2729,12 +2799,13 @@ function usePass(d, force){
   S.cash-=d.msrp+runCost(CAT[d.itemId]);
   S.clock=Math.min(DAY_END,Math.max((S.clock||0)+tm,timeToMin(d.time)));   /* 조기 도착 시 오픈 시각까지 대기 */
   S.loc=STORE_AREA[it.brand]||'gangnam';
-  addLot(S.inv,d.itemId,d.msrp,S.day,'mint');
+  var psg=addBoughtLot(S.inv,d.itemId,d.msrp,S.day,'mint');
   S.buys++; S.runStats.ok++;
   markDrop(d,'bought');
   SFX.coin();
-  toast('패스권 사용 — '+it.name+' 정가 구매 완료 ('+clockStr()+' 도착)','ok');
   render();
+  if(psg.signed){ signModal(it,d.msrp); return; }
+  toast('패스권 사용 — '+it.name+' 정가 구매 완료 ('+clockStr()+' 도착)','ok');
 }
 
 function toast(msg,kind){
@@ -2852,13 +2923,14 @@ function renderSaleModal(){
   var ch=(ps.ch==='joongna'||(lot.kreamRejects||0)>=2)?'joongna':'kream';
   var kRej=lot.kreamRejects||0, kreamBlocked=kRej>=2;
   if(ps.ch!==ch) ps.ch=ch;                 /* 2회 반송으로 KREAM이 막히면 중고나라로 고정 */
-  var it=CAT[lot.itemId], sp=sellPriceOf(it), qty=ps.all?lot.qty:1;
+  var it=CAT[lot.itemId], sp=lotSellPrice(lot), qty=ps.all?lot.qty:1;
   var risk=sellRisk(lot,ps.care), rej=rejectRisk(lot,ps.care);
   var fee=Math.round(sp*qty*0.05);
   var cheatP=(it.lux||it.trap||it.px||lot.rabbit)?0.12:0.05;
   var jp=joongScamP(it), jExp=Math.round(sp*qty*0.95);
   var jCheatP=(it.lux||it.trap||it.px||lot.rabbit)?0.24:0.10;   /* 허위 신고·분쟁 고려 */
-  var h='<div class="modhd">'+thumb(it,'modthumb')+'<div class="modhead"><h2>판매 채널 선택</h2><div class="sub" style="margin:0">'+it.name+(qty>1?' ×'+qty:'')+' · 시세 '+fmt(sp)+'원</div></div></div>';
+  var h='<div class="modhd">'+thumb(it,'modthumb')+'<div class="modhead"><h2>판매 채널 선택</h2><div class="sub" style="margin:0">'+it.name+(qty>1?' ×'+qty:'')+' · 시세 '+fmt(sp)+'원'+(lot.signed?' · ✍️ 친필 사인 +50%':'')+'</div></div></div>';
+  if(lot.signed) h+='<div class="scnote" style="color:#ffe07a;font-weight:800">✍️ 친필 사인 (+50%) — '+(starOf(lot.itemId)||{n:'스포츠 스타'}).n+'의 친필 사인이 남아 있어 시세·판매가가 1.5배로 평가됩니다.</div>';
   h+='<div class="chrow">'+
     '<button class="chbtn'+(ch==='kream'?' on':'')+'" data-act="chset" data-ch="kream"'+(kreamBlocked?' disabled':'')+'>'+(kreamBlocked?'🚫 KREAM 2회 반송 — 출품 불가':'⚡ KREAM 검수')+'</button>'+
     '<button class="chbtn'+(ch==='joongna'?' on':'')+'" data-act="chset" data-ch="joongna">🛍️ 중고나라</button>'+
@@ -2904,7 +2976,7 @@ function sellLot(uid,all,useCare,ch){
     toast('🚫 KREAM 2회 반송 — 중고나라로만 판매할 수 있습니다','bad');
     return;
   }
-  var it=CAT[lot.itemId], sp=sellPriceOf(it), qty=all?lot.qty:1;
+  var it=CAT[lot.itemId], sp=lotSellPrice(lot), qty=all?lot.qty:1;
   if(ch==='joongna'){                       /* 중고나라: 수수료 0% · 정산 92~98% · 사기 위험 25~30% */
     var jp=joongScamP(it), jcash=0, soldN=0, lostN=0;
     for(var ji=0;ji<qty;ji++){
@@ -2921,7 +2993,7 @@ function sellLot(uid,all,useCare,ch){
       if(!S.cheats) S.cheats=[];
       S.cheats.push({due:S.day+1,itemId:it.id,price:jcash,day:S.day});
     }
-    S.trades.push({itemId:it.id,buy:lot.buy,sell:sp,qty:soldN,lost:lostN,fee:0,ch:'joongna',
+    S.trades.push({itemId:it.id,buy:lot.buy,sell:sp,qty:soldN,lost:lostN,fee:0,ch:'joongna',signed:!!lot.signed,
       profit:jcash-lot.buy*qty,penalty:0,penaltyPct:0,rejected:0,day:S.day,care:false,cheat:jCheat});
     closeModal(); S.pendingSale=null;
     var jmsg=[];
@@ -2954,7 +3026,7 @@ function sellLot(uid,all,useCare,ch){
   S.cash+=cashIn-fee-returnFee;
   var cheatP=(it.lux||it.trap||it.px||lot.rabbit)?0.12:0.05; /* 리스크 품목·직구는 분쟁·가품 신고 위험이 높다 */
   var cheatHit=(qtySold>0&&Math.random()<cheatP);
-  S.trades.push({itemId:it.id,buy:lot.buy,sell:sp,qty:qtySold,fee:fee,profit:(sp-lot.buy)*qtySold-penalty-fee-returnFee,
+  S.trades.push({itemId:it.id,buy:lot.buy,sell:sp,qty:qtySold,fee:fee,profit:(sp-lot.buy)*qtySold-penalty-fee-returnFee,signed:!!lot.signed,
     penalty:penalty,penaltyPct:pct,rejected:rejCount,returnFee:returnFee,day:S.day,care:!!useCare,cheat:cheatHit,ch:'kream'});
   if(cheatHit){
     if(!S.cheats) S.cheats=[];
@@ -4348,16 +4420,22 @@ function doBuyFromRun(){
   var m=MG;
   if(S.cash<m.d.msrp){toast('현금이 부족합니다.');return;}
   var box=m.misses<=0?'mint':(m.misses<=1?'good':'worn');
-  S.cash-=m.d.msrp; addLot(S.inv,m.it.id,m.d.msrp,S.day,box);
+  S.cash-=m.d.msrp;
+  var sg=addBoughtLot(S.inv,m.it.id,m.d.msrp,S.day,box);   /* ✍️ 스포츠 스타 친필 사인 35% */
   S.buys++; S.runStats.ok++; markDrop(m.d,'bought');
-  SFX.coin(); closeMini(); toast(m.it.name+' 정가 구매 완료','ok');
+  SFX.coin(); closeMini();
+  if(sg.signed) signModal(m.it,m.d.msrp);   /* 사인 발동 시 결과 모달이 안내를 겸한다 */
+  else toast(m.it.name+' 정가 구매 완료','ok');
 }
 function doResellFromRun(){
   var m=MG, rp=Math.round(priceOf(m.it)*1.06);
   if(S.cash<rp){toast('현금이 부족합니다.');return;}
-  S.cash-=rp; addLot(S.inv,m.it.id,rp,S.day);
+  S.cash-=rp;
+  var rsg=addBoughtLot(S.inv,m.it.id,rp,S.day);   /* ✍️ 리셀가 매입도 스포츠 스타 아이템이면 35% 사인 */
   S.buys++; markDrop(m.d,'resell');
-  SFX.coin(); closeMini(); toast(m.it.name+' 리셀가 매입 ('+fmt(rp)+'원)','bad');
+  SFX.coin(); closeMini();
+  if(rsg.signed) signModal(m.it,rp);
+  else toast(m.it.name+' 리셀가 매입 ('+fmt(rp)+'원)','bad');
 }
 function doGiveUpFromRun(){
   var m=MG;
@@ -4643,7 +4721,7 @@ function showHelp(){
     '<b>Hojino</b><br>· 변호균이 만든 커스텀 브랜드 · 송파 쇼룸 드랍 · 세 캐릭터 모두 구매 가능<br>· 캡은 무난한 인기 아이템, <b>베이직 티셔츠는 코튼 원단 관리에 주의가 필요</b><br>· 인기가 없어 웨이팅(줄서기 미니게임) 없이 <b>즉시 구매</b> — 교통비·체력만 내고 바로 가져옵니다.<br><br>'+
     '<b>3인 경쟁</b><br>· 타이틀에서 윤게이 · 지찬수 · 큐팀장 중 1명을 고르면 나머지 2명이 각자 자금·재고로 움직이는 AI 라이벌이 됩니다.<br>· 상단 HUD에 1~3위 순위와 1위와의 격차, 하루 마감 리포트에 두 라이벌의 활동이 각각 표시됩니다.<br><br>'+
     '<b>전용 라인</b><br>· 윤게이(윤종진) → 아디다스 이지 3종 · 폴스미스 멀티 스트라이프 남방 · <b>에어포스 1 로우 검은완창</b> · <b>르브론 클리블랜드 #23 스윙맨 저지</b> (다른 캐릭터 구매 불가)<br>· 지찬수 → 조던 1 로얄토 250 · 555088-041, G-SHOCK MR-G 프로그맨 MRG-BF1000EB-1ADR 13,995,000원, <b>조던 11 레트로 레전드 블루(하늘색)</b>, <b>하든 휴스턴 #13 스윙맨 저지</b><br>· 큐팀장 → 나이키 ACG 라인(마운틴 플라이 2 로우 · 스미스 서밋 카고 팬츠 · 스톰핏 ADV 마운틴 재킷), 에어 모어 업템포 96 검흰, <b>에어포스 1 로우 하늘완창</b>, <b>테이텀 보스턴 #0 스윙맨 저지</b><br><br>'+
-    '<b>🏅 스포츠 레전드 라인</b><br>· NBA 스토어 홍대 — 데미안 릴라드 포틀랜드 #0 · 지미 버틀러 마이애미 #22 · 세스 커리 샬럿 #30 · 야니스 아데토쿤보 밀워키 #34 · 앤서니 에드워즈 미네소타 #5 · 조엘 엠비드 필라델피아 #21 · SGA 오클라호마시티 #2 · 클레이 탐슨 골든스테이트 #11 스윙맨 저지<br>· 시그니처 농구화 — 커리 플로우 10(언더아머 명동) · 줌 프릭 6(이태원 나이키) · AE 1(아디다스 강남) · 엠비드 원(언더아머 명동) · 컨버스 SHAI 001(컨버스 홍대) · 안타 KT 9(안타 강남)<br>· <b>NBA 한정판 전용</b> — 윤게이 르브론 레이커스 #23 한정판 · 지찬수 스테픈&세스 커리 형제 한정판 세트 · 큐팀장 케빈 듀란트 골든스테이트 #35 한정판 (다른 캐릭터 구매 불가, 하루 전용 드랍 로테이션)<br>· KBL 레전드 스토어 잠실 — 하승진(KCC #32) · 이현중(국가대표 #7) · 허재(기아 엔터프라이즈 #9) · 한기범(기아자동차 #15) · 서장훈(삼성 썬더스 #11) 유니폼<br>· KBO 야구회관 스토어(도곡) — 추신수 외야 글러브 · 이대호 빅보이 시그니처 배트 · 류현진(한화 #99) · 오타니(LA 다저스 #17) 저지<br>· 뉴에라 명동 — 양키스 · 화이트삭스 · 타이거즈 · 레드삭스 <b>59FIFTY 리미티드</b> 볼캡(월드시리즈·스페셜 패치 한정판, 일반 캡보다 리셀 프리미엄·경쟁도 높음)<br>· <b>영등포 타임스퀘어 나이키</b> — 조던 1 시카고 리마스터 · 에어맥스 1 애니버서리 · 덩크 짐 레드 · 에어포스 1 타임스퀘어 한정 패키지<br>· <b>노스페이스 콜라보</b> — 슈프림 스터디드 눕시 · 카우스 레트로 1996 눕시 · 구찌 눕시 · MM6 써클 히말라야 / <b>꼼데가르송 한남</b> — 플레이 하트 가디건 · 컨버스 척70 · 나이키 코치 재킷<br>· 거리(가락동·성남·일산) — 잠실 KBL 4·17·40km, 도곡 KBO 8·14·33km, 명동 뉴에라 17·27·24km, 타임스퀘어 23·29·23km, 꼼데 한남 13·21·30km, 대한미역 일산 36·44·3km.<br><br>'+
+    '<b>🏅 스포츠 레전드 라인</b><br>· NBA 스토어 홍대 — 데미안 릴라드 포틀랜드 #0 · 지미 버틀러 마이애미 #22 · 세스 커리 샬럿 #30 · 야니스 아데토쿤보 밀워키 #34 · 앤서니 에드워즈 미네소타 #5 · 조엘 엠비드 필라델피아 #21 · SGA 오클라호마시티 #2 · 클레이 탐슨 골든스테이트 #11 스윙맨 저지<br>· 시그니처 농구화 — 커리 플로우 10(언더아머 명동) · 줌 프릭 6(이태원 나이키) · AE 1(아디다스 강남) · 엠비드 원(언더아머 명동) · 컨버스 SHAI 001(컨버스 홍대) · 안타 KT 9(안타 강남)<br>· <b>NBA 한정판 전용</b> — 윤게이 르브론 레이커스 #23 한정판 · 지찬수 스테픈&세스 커리 형제 한정판 세트 · 큐팀장 케빈 듀란트 골든스테이트 #35 한정판 (다른 캐릭터 구매 불가, 하루 전용 드랍 로테이션)<br>· KBL 레전드 스토어 잠실 — 하승진(KCC #32) · 이현중(국가대표 #7) · 허재(기아 엔터프라이즈 #9) · 한기범(기아자동차 #15) · 서장훈(삼성 썬더스 #11) 유니폼<br>· KBO 야구회관 스토어(도곡) — 추신수 외야 글러브 · 이대호 빅보이 시그니처 배트 · 류현진(한화 #99) · 오타니(LA 다저스 #17) 저지<br>· <b>✍️ 친필 사인 이벤트</b> — 위 스포츠 스타 아이템(농구·야구 유니폼·시그니처 농구화)을 매장에서 확보하면(정가 구매·리셀가 매입) <b>35%</b> 확률로 스타가 깜짝 방한(국내 스타는 매장 깜짝 방문)해 친필 사인을 남기고, 그 개체의 시세·평가액·판매가가 <b>+50%</b>가 됩니다(보관함에 ✍️ 친필 사인 +50% 표시). 고인(코비 브라이언트)과 웨이팅 없는 함정템(호포드·루니·드러몬드·디안드레 조던)은 제외입니다.<br>· 뉴에라 명동 — 양키스 · 화이트삭스 · 타이거즈 · 레드삭스 <b>59FIFTY 리미티드</b> 볼캡(월드시리즈·스페셜 패치 한정판, 일반 캡보다 리셀 프리미엄·경쟁도 높음)<br>· <b>영등포 타임스퀘어 나이키</b> — 조던 1 시카고 리마스터 · 에어맥스 1 애니버서리 · 덩크 짐 레드 · 에어포스 1 타임스퀘어 한정 패키지<br>· <b>노스페이스 콜라보</b> — 슈프림 스터디드 눕시 · 카우스 레트로 1996 눕시 · 구찌 눕시 · MM6 써클 히말라야 / <b>꼼데가르송 한남</b> — 플레이 하트 가디건 · 컨버스 척70 · 나이키 코치 재킷<br>· 거리(가락동·성남·일산) — 잠실 KBL 4·17·40km, 도곡 KBO 8·14·33km, 명동 뉴에라 17·27·24km, 타임스퀘어 23·29·23km, 꼼데 한남 13·21·30km, 대한미역 일산 36·44·3km.<br><br>'+
     '<b>남대문 PX · 리바이스</b><br>· 리바이스는 남대문 PX 발매 — 택·가품 검수 리스크로 KREAM 검수 페널티 확률 +20%p<br><br>'+
     '<b>🎮 오픈런 미니게임 (10종)</b><br>· 드랍마다 10종 중 하나가 출제됩니다 — ① 줄서기 타이밍(초록 존) ② 셔터 오픈 광클(3.6초 연타) ③ 순서대로 누르기(숫자 1→2→…→6 / 한글 가→나→…→바 / 영문 A→B→…→F 중 매번 랜덤 · 다음에 누를 버튼 표시 없음 · 4.0초 · 텐트 대기 시 5개·5.0초) ④ 재입고 캐치(초록 불빛) ⑤ 🤖 봇 방지 캡차(4×4 16칸에서 같은 아이콘 4개 · 4초, 텐트 대기 시 5개·6초) ⑥ 👀 점원 눈치 보기(✅ 지금 전진일 때만 연타, 🚨 감시 중 탭은 뒤로 밀림) ⑦ 📏 목표 사이즈 스나이핑(제시 사이즈를 3회 연속 정확히 · 5.0초, 텐트 6.0초) ⑧ 🔢 선착순 인증번호 입력(화면의 4자리를 왼쪽부터 그대로 · 텐트/3인 경쟁은 5자리 · 4.5초, 텐트 6.0초 · 숫자가 랜덤 간격으로 0.4~0.8초씩 잠깐 가려져 외워야 함) ⑨ 🔍 정가품·불량 검수(3~4개 카드 중 정품만 · 3라운드, 텐트 2라운드 · 9.0초, 텐트 11.0초) ⑩ 💳 매장 결제 4단 콤보(신분증 → 카드 → 비밀번호 → 서명 · 함정 주의 · 5.0초, 텐트 6.5초).<br>· <b>👀 점원 눈치 보기를 뺀 9종은 실수 1회 = 즉시 입장 실패</b>입니다. 순서를 틀리거나 잘못된 버튼·다른 아이콘·다른 사이즈·불량 카드를 누르거나, 인증번호 한 글자를 틀리거나, 결제 단계를 건너뛰거나, 구역 밖·비활성 상태에서 탭하거나, 재입고 전에 탭하면 바로 실패 처리됩니다. 상단 바의 남은 시간(초)이 0이 되어도 실패입니다. <b>점원 눈치 보기</b>는 걸려도 즉시 실패하지 않고 진행도가 16% 뒤로 밀리며 계속 도전할 수 있습니다(남은 시간 안에 100%를 채우면 성공).<br>· <b>줄서기 타이밍만 오차 범위를 넉넉하게 잡았습니다</b> — 초록 존은 트랙의 20~24%, 0.00초 카운트다운은 실제 시간 기준 <b>±0.7초까지 OK</b>(±0.46초 GOOD · ±0.21초 PERFECT)로 인정합니다. 나머지 게임의 판정 범위는 기존과 같습니다.<br>· ① 줄서기의 <b>새치기 방어</b>는 새치기꾼이 뜬 순간(<b>경계 중이 아닐 때</b>)에만 탭하세요. 경계 중에 탭하면 헛손질로, 새치기꾼을 놓쳐도 뚫린 것으로 <b>즉시 입장 실패</b>입니다.<br>· 미니게임 동안 BGM은 긴박한 <b>rush</b> 모드로 바뀌고, 끝나면 평소 음악으로 돌아옵니다.<br>· 성공하면 정가 구매, 실패하면 시세+6% 리세일가 매입 선택.<br><br>'+
     '<b>현장 돌발 상황</b><br>· 매번 다릅니다 — 한파(체력 +4) · 폭우(체력 +3) · 리셀러 단속(커트라인 +6) · 선착순→순서 뽑기 변경(미니게임 변경) · 앞사람 이탈(커트라인 -8).<br>'+
