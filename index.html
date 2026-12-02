@@ -218,7 +218,8 @@ iframe{display:none}
 /* mini */
 #scr-mini{background:radial-gradient(100% 60% at 50% 0%,#182338,#080b11 70%)}
 .mwrap{flex:1;display:flex;flex-direction:column;min-height:0}
-.mhead{display:flex;align-items:center;padding:12px 14px;gap:8px;font-size:12px;font-weight:800;color:#cfd8e8}
+.mhead{display:flex;align-items:center;padding:12px 14px;gap:8px;font-size:12px;font-weight:800;color:#cfd8e8;min-width:0}
+.mhead>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mhead .x{margin-left:auto;width:34px;height:34px;border-radius:9px;background:#1a2231;border:1px solid var(--line);color:#9aa5b9;font-size:15px}
 .mstage{flex:1;position:relative;min-height:0}
 #mCanvas{width:100%;height:100%;display:block}
@@ -2286,20 +2287,49 @@ function nextDay(){
         '<div class="line" style="margin-bottom:8px">어제 판매한 물건의 구매자가 분쟁·가품 의심 신고를 접수했습니다. 판매가의 30% 합의금과 위자료 50,000원을 물고, 오늘 하루 KREAM·중고나라 거래가 정지됩니다.</div>'+
         cRows+
         '<div class="mbig"><span>합의금·위자료</span><b style="color:#ff5f5f">-'+fmt(fineAll)+'원</b></div>'+
-        '<div class="mbig"><span>거래 정지</span><b>DAY '+S.day+' 하루 · KREAM · 중고나라</b></div>'+
-        '<button class="btn primary" style="width:100%;margin-top:12px" data-act="closemodal">확인</button>';
+        '<div class="mbig"><span>거래 정지</span><b>DAY '+S.day+' 하루 · KREAM · 중고나라</b></div>';
     }
   }
   S.stamina=clamp(S.stamina+40,0,100);
   S.jobUsed=false;
   S.mealToday=0; S.mealSick=false; S.freezerUsed=false; S.injured=false; S.job2Used=false; S.bulk=null;
+  /* 📵 큐팀장 전용 — 부인의 게임 통제 (하루 전환 18%) */
+  var wifeHtml=wifeControlEvent();
   genForecast();
   genDrops();
   S.tab='home';
   renderView(); render();
   SFX.tap();
-  toast('DAY '+S.day+' 시작 — 체력 +40, 새 드랍 4건');
-  if(cheatHtml){ SFX.lose(); modal(cheatHtml); }
+  var evHtml=(cheatHtml||'')+(wifeHtml||'');
+  if(evHtml){
+    SFX.lose();
+    modal(evHtml+'<button class="btn primary" style="width:100%;margin-top:12px" data-act="closemodal">확인</button>');
+  }else{
+    toast('DAY '+S.day+' 시작 — 체력 +40, 새 드랍 '+S.drops.length+'건');
+  }
+}
+
+/* ---------------- 📵 큐팀장 전용 페널티: 부인의 게임 통제 ---------------- */
+var WIFE_P=0.18, WIFE_FEE=50000, WIFE_STAM=15;
+var WIFE_MSG=[
+  '"주말에 애들 데리고 나가기로 했잖아. 그 폰 내려놔." — 부인이 오픈런 알람을 끄고 지갑을 압수했습니다.',
+  '"애 셋 재우고 뭐 해? 또 신발이야?" — 부인의 추궁에 리셀 앱을 지우고 체력을 빼앗겼습니다.',
+  '"이번 달 용돈에서 신발값 빼면 되겠네." — 부인의 통제로 현금이 빠져나가고 밤샘 육아까지 떠안았습니다.'
+];
+function wifeControlEvent(){
+  if(!S.char||S.char.key!=='q') return '';
+  if(Math.random()>=WIFE_P) return '';
+  var fee=Math.min(Math.max(0,S.cash),WIFE_FEE);   /* 현금 부족 시 가진 만큼만 (적자 방지) */
+  S.cash-=fee;
+  S.stamina=clamp(S.stamina-WIFE_STAM,0,100);
+  S.wifeEvents=(S.wifeEvents||0)+1;
+  S.logs.push({day:S.day,event:'wife',fee:fee,stam:WIFE_STAM});
+  return '<h2 style="color:#ffd479">📵 부인의 게임 통제</h2><div class="sub">'+S.char.name+' 전용 · 집안 사정</div>'+
+    '<div class="line" style="margin-bottom:10px">'+pick(WIFE_MSG)+'</div>'+
+    '<div class="mbig"><span>압수된 용돈</span><b style="color:#ff5f5f">-'+fmt(fee)+'원</b>'+(fee<WIFE_FEE?' <span style="font-size:10px;color:#8b95a9">(가진 현금까지)</span>':'')+'</div>'+
+    '<div class="mbig"><span>밤샘 육아 · 게임 통제</span><b style="color:#ff5f5f">체력 -'+WIFE_STAM+'</b></div>'+
+    '<div class="mbig"><span>오늘 컨디션</span><b>😮‍💨 피곤하지만 출근은 해야 한다</b></div>'+
+    '<div class="line" style="font-size:10.5px;margin-top:8px">발동 확률 18% · 현금 50,000원과 체력 15가 함께 빠집니다.</div>';
 }
 
 /* ---------------- 최종 정산 ---------------- */
@@ -2425,10 +2455,10 @@ function openMini(d, tent, bulk){
       val:3.0,grade:null,finished:false,shake:0,flash:0,flashCol:'#8ef06a',
       msg:'',msgT:0,
       rushT:3.6,rushTaps:0,rushTarget:Math.max(12,Math.round((28-tol*60-(comp-1)*3)*(tent?0.72:1))),
-      ordT:4.8,ordIdx:0,ordWrong:0,ordSeq:shuffle([1,2,3,4]),ordBtns:[],
+      ordT:3.6,ordT0:3.6,ordN:6,ordIdx:0,ordWrong:0,ordSeq:[],ordBtns:[],
       rsT:6.5,rsOn:false,rsLeft:0.7,catchN:0,rsNeed:tent?1:2,rsDelay:0,rsRect:null,
       bulk:bulk||null,
-      capT:tent?13:10,capT0:tent?13:10,capTarget:'',capGrid:[],capHit:[],capFound:0,capNeed:tent?2:3,capWrong:0,capCells:[],
+      capT:tent?9:7,capT0:tent?9:7,capPen:tent?1.0:1.2,capTarget:'',capGrid:[],capHit:[],capFound:0,capNeed:tent?5:4,capWrong:0,capCells:[],
       clT:tent?11:9,clT0:tent?11:9,clG:0,clWatch:false,clWatchT:0,clCaught:0,
       szT:tent?12:10,szT0:tent?12:10,szRound:0,szTarget:'',szBtns:[],szWrong:0,szPool:[]
     };
@@ -2541,15 +2571,25 @@ function szNewRound(m){
 }
 function mgInitKind(m){
   if(m.kind==='captcha'){
+    /* 4×4 16칸 · 같은 아이콘 4개(텐트 대기 5개) 찾기 */
     var pool=['👟','🧢','👜','⌚','🎒','🧥','🧦','🧤','👕','👓'];
     shuffle(pool);
     m.capTarget=pool[0];
-    var others=pool.slice(1,6), cells=[];
+    m.capPen=m.tent?1.0:1.2;
+    m.capT0=m.tent?9:7; m.capT=m.capT0;
+    m.capNeed=m.tent?5:4;
+    var others=pool.slice(1,8), cells=[];
     for(var i=0;i<m.capNeed;i++) cells.push(m.capTarget);
-    while(cells.length<9) cells.push(pick(others));
+    while(cells.length<16) cells.push(pick(others));
     m.capGrid=shuffle(cells);
-    m.capHit=[false,false,false,false,false,false,false,false,false];
+    m.capHit=[]; for(var hh=0;hh<16;hh++) m.capHit.push(false);
     m.capFound=0;
+  }else if(m.kind==='order'){
+    /* 1→N 번호표 · 기본 6개(텐트 대기 5개), 제한시간 3.6초(텐트 4.6초) */
+    m.ordN=m.tent?5:6;
+    m.ordT0=m.tent?4.6:3.6; m.ordT=m.ordT0;
+    var seq=[]; for(var n=1;n<=m.ordN;n++) seq.push(n);
+    m.ordSeq=shuffle(seq); m.ordIdx=0; m.ordWrong=0;
   }else if(m.kind==='clerk'){
     m.clG=0; m.clWatch=false; m.clWatchT=0.9+Math.random()*0.6; m.clCaught=0;
   }else if(m.kind==='size'){
@@ -2558,28 +2598,40 @@ function mgInitKind(m){
 }
 
 function mgDrawCaptcha(ctx,w,h,m){
+  /* 고정 y 레이아웃 — 캔버스 높이가 작아도 배너·안내·그리드·카운터가 겹치지 않는다 */
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.capT/(m.capT0||10),m.capT<3?'#ff5f5f':'#5ad1ff');
+  mgTimerBar(ctx,w,m,m.capT/(m.capT0||7),m.capT<3?'#ff5f5f':'#5ad1ff');
   mgSceneBanner(ctx,w,m,108);
+  var top=m.scene?152:134;
   ctx.textAlign='center';
-  ctx.fillStyle='#8b95a9'; ctx.font='800 12px '+SANS_FONT;
-  ctx.fillText('로봇이 아님을 증명하세요 — 같은 아이콘 '+m.capNeed+'개',w/2,h*0.20);
-  ctx.fillStyle='#eef2f9'; ctx.font='900 40px '+EMOJI_FONT;
-  ctx.fillText(m.capTarget,w/2,h*0.30);
-  var gs=Math.min(82,(w-64)/3), gap=10, gx=(w-(gs*3+gap*2))/2, gy=h*0.37;
+  ctx.fillStyle='#8b95a9'; ctx.font='800 11px '+SANS_FONT;
+  ctx.fillText('로봇이 아님을 증명하세요',w/2,top);
+  var iy=top+36;
+  ctx.fillStyle='#eef2f9'; ctx.font='900 32px '+EMOJI_FONT;
+  ctx.fillText(m.capTarget,w/2,iy);
+  ctx.fillStyle='#7d8798'; ctx.font='800 10px '+SANS_FONT;
+  ctx.fillText('같은 아이콘 '+m.capNeed+'개를 모두 찾으세요',w/2,iy+20);
+  var cols=4, rows=4, gap=8;
+  var gy=iy+32;
+  var gw=Math.min(76,(w-52-gap*(cols-1))/cols);
+  var avail=h-gy-66;                       /* 하단 카운터·페널티 안내 공간 확보 */
+  var gh=Math.floor((avail-gap*(rows-1))/rows);
+  var gs=Math.max(38,Math.min(gw,gh));
+  var gx=(w-(gs*cols+gap*(cols-1)))/2;
   m.capCells=[];
-  for(var i=0;i<9;i++){
-    var r=Math.floor(i/3), c=i%3, x=gx+c*(gs+gap), y=gy+r*(gs+gap), got=!!m.capHit[i];
-    ctx.fillStyle=got?'#14301d':'#141c29'; roundRect(ctx,x,y,gs,gs,14); ctx.fill();
-    ctx.strokeStyle=got?'#3ddc84':'#26324a'; ctx.lineWidth=2; roundRect(ctx,x,y,gs,gs,14); ctx.stroke();
+  for(var i=0;i<16;i++){
+    var r=Math.floor(i/cols), c=i%cols, x=gx+c*(gs+gap), y=gy+r*(gs+gap), got=!!m.capHit[i];
+    ctx.fillStyle=got?'#14301d':'#141c29'; roundRect(ctx,x,y,gs,gs,12); ctx.fill();
+    ctx.strokeStyle=got?'#3ddc84':'#26324a'; ctx.lineWidth=2; roundRect(ctx,x,y,gs,gs,12); ctx.stroke();
     ctx.fillStyle=got?'#3ddc84':'#eef2f9'; ctx.font='900 '+Math.round(gs*0.46)+'px '+EMOJI_FONT;
     ctx.fillText(m.capGrid[i],x+gs/2,y+gs/2+gs*0.17);
     m.capCells.push({i:i,x:x,y:y,w:gs,h:gs});
   }
-  ctx.fillStyle='#6d788e'; ctx.font='800 13px '+SANS_FONT;
-  ctx.fillText('찾은 아이콘 '+m.capFound+' / '+m.capNeed,w/2,gy+gs*3+gap*2+32);
-  ctx.fillStyle='#5b6577'; ctx.font='800 11px '+SANS_FONT;
-  ctx.fillText('헛탭하면 시간 -0.8초',w/2,gy+gs*3+gap*2+52);
+  var afterY=gy+rows*gs+(rows-1)*gap;
+  ctx.fillStyle='#6d788e'; ctx.font='800 12.5px '+SANS_FONT;
+  ctx.fillText('찾은 아이콘 '+m.capFound+' / '+m.capNeed,w/2,Math.min(h-38,afterY+22));
+  ctx.fillStyle='#5b6577'; ctx.font='800 10.5px '+SANS_FONT;
+  ctx.fillText('헛탭하면 시간 -'+(m.capPen||1.2).toFixed(1)+'초',w/2,Math.min(h-18,afterY+40));
 }
 
 function mgDrawClerk(ctx,w,h,m){
@@ -2682,7 +2734,10 @@ function mgHeader(ctx,w,m,title,sub){
   ctx.textAlign='left';
   ctx.fillStyle='#8b95a9'; ctx.font='800 11px -apple-system,system-ui,sans-serif';
   ctx.fillText(title,20,32);
-  ctx.fillStyle='#eef2f9'; ctx.font='900 16px -apple-system,system-ui,sans-serif';
+  ctx.fillStyle='#eef2f9';
+  var fs=16;
+  ctx.font='900 '+fs+'px -apple-system,system-ui,sans-serif';
+  while(fs>11&&ctx.measureText(sub).width>w-52){ fs--; ctx.font='900 '+fs+'px -apple-system,system-ui,sans-serif'; }
   ctx.fillText(sub,20,54);
 }
 
@@ -2803,25 +2858,29 @@ function mgDrawRush(ctx,w,h,m){
 }
 function mgDrawOrder(ctx,w,h,m){
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.ordT/4.8,m.ordT<1.2?'#ff5f5f':'#5ad1ff');
+  mgTimerBar(ctx,w,m,m.ordT/(m.ordT0||3.6),m.ordT<1.2?'#ff5f5f':'#5ad1ff');
   mgSceneBanner(ctx,w,m,108);
-  ctx.textAlign='center'; ctx.fillStyle='#8b95a9'; ctx.font='800 12px -apple-system,system-ui,sans-serif';
-  ctx.fillText('1 → 2 → 3 → 4 순서대로 탭',w/2,h*0.33);
-  var bw=(w-60)/2, bh=70, gx=20, gy=h*0.38;
+  var top=m.scene?152:134;
+  ctx.textAlign='center'; ctx.fillStyle='#8b95a9'; ctx.font='800 11.5px '+SANS_FONT;
+  ctx.fillText('1 → 2 → … → '+m.ordN+' 순서대로 탭',w/2,top);
+  var cols=3, rows=Math.ceil(m.ordSeq.length/cols), gap=10;
+  var bw=(w-60-gap*(cols-1))/cols, bh=Math.max(56,Math.min(84,Math.floor((h-top-96-gap*(rows-1))/rows)));
+  var gx=30, gy=top+20;
   m.ordBtns=[];
-  for(var i=0;i<4;i++){
-    var bx=gx+(i%2)*(bw+20), by=gy+Math.floor(i/2)*(bh+14);
+  for(var i=0;i<m.ordSeq.length;i++){
+    var bx=gx+(i%cols)*(bw+gap), by=gy+Math.floor(i/cols)*(bh+gap);
     var n=m.ordSeq[i], got=n<=m.ordIdx;
     ctx.fillStyle=got?'#1b3324':(n===m.ordIdx+1?'#20304a':'#141c29');
-    roundRect(ctx,bx,by,bw,bh,16); ctx.fill();
+    roundRect(ctx,bx,by,bw,bh,15); ctx.fill();
     ctx.strokeStyle=got?'#3ddc84':(n===m.ordIdx+1?'#5ad1ff':'#26324a'); ctx.lineWidth=2;
-    roundRect(ctx,bx,by,bw,bh,16); ctx.stroke();
-    ctx.fillStyle=got?'#3ddc84':'#eef2f9'; ctx.font='900 30px -apple-system,system-ui,sans-serif';
-    ctx.fillText(n,bx+bw/2,by+bh/2+11);
+    roundRect(ctx,bx,by,bw,bh,15); ctx.stroke();
+    ctx.fillStyle=got?'#3ddc84':'#eef2f9'; ctx.font='900 '+Math.min(30,Math.round(bh*0.42))+'px '+SANS_FONT;
+    ctx.fillText(n,bx+bw/2,by+bh/2+bh*0.15);
     m.ordBtns.push({n:n,x:bx,y:by,w:bw,h:bh});
   }
-  ctx.fillStyle='#6d788e'; ctx.font='800 12px -apple-system,system-ui,sans-serif';
-  ctx.fillText('정확 '+m.ordIdx+' / 4 · 헛탭 시 시간 감소',w/2,h-70);
+  var afterY=gy+rows*bh+(rows-1)*gap;
+  ctx.fillStyle='#6d788e'; ctx.font='800 12px '+SANS_FONT;
+  ctx.fillText('정확 '+m.ordIdx+' / '+m.ordN+' · 헛탭 시 시간 -0.7초',w/2,Math.min(h-24,afterY+30));
 }
 function mgDrawRestock(ctx,w,h,m){
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
@@ -2865,15 +2924,15 @@ function mgFinish(){
     m.grade=m.rushTaps>=m.rushTarget?'GOOD':'MISS';
     extra='광클 '+m.rushTaps+' / 목표 '+m.rushTarget;
   }else if(m.kind==='order'){
-    var c=m.ordIdx;
-    hits=Math.min(3,c);
-    tb=c>=4?28:(c===3?10:0);
-    m.grade=c>=4?'PERFECT':(c===3?'GOOD':'MISS');
-    extra='번호표 정확 '+c+' / 4';
+    var c=m.ordIdx, ON=m.ordN||6;
+    hits=clamp(Math.floor(c*3/ON),0,3);
+    tb=c>=ON?28:(c>=ON-1?10:0);
+    m.grade=c>=ON?'PERFECT':(c>=ON-1?'GOOD':'MISS');
+    extra='번호표 정확 '+c+' / '+ON;
   }else if(m.kind==='captcha'){
     var cf=m.capFound;
-    hits=cf>=m.capNeed?3:Math.min(2,cf);
-    tb=cf>=m.capNeed?28:(cf>=2?10:0);
+    hits=cf>=m.capNeed?3:Math.min(2,Math.floor(cf*3/Math.max(1,m.capNeed)));
+    tb=cf>=m.capNeed?28:(cf>=m.capNeed-1?10:0);
     m.grade=cf>=m.capNeed?'GOOD':'MISS';
     extra='캡차 '+cf+' / '+m.capNeed;
   }else if(m.kind==='clerk'){
@@ -3014,9 +3073,9 @@ function mgTap(cx,cy){
       m.ordIdx++; m.flash=1; m.flashCol='#8ef06a'; SFX.hit();
       if(m.ordIdx>=4) mgFinish();
     }else{
-      m.ordWrong++; m.ordT=Math.max(0,m.ordT-0.6);
+      m.ordWrong++; m.ordT=Math.max(0,m.ordT-0.7);
       m.flash=1; m.flashCol='#ff5f5f'; m.shake=1; SFX.miss();
-      m.msg='순서 틀림 — 시간 감소'; m.msgT=0.9;
+      m.msg='순서 틀림 — 시간 -0.7초'; m.msgT=0.9;
     }
     return;
   }
@@ -3029,9 +3088,9 @@ function mgTap(cx,cy){
       m.capHit[cell.i]=true; m.capFound++; m.flash=1; m.flashCol='#8ef06a'; SFX.hit();
       if(m.capFound>=m.capNeed) mgFinish();
     }else{
-      m.capWrong++; m.capT=Math.max(0,m.capT-0.8);
+      m.capWrong++; m.capT=Math.max(0,m.capT-(m.capPen||1.2));
       m.flash=1; m.flashCol='#ff5f5f'; m.shake=1; SFX.miss();
-      m.msg='다른 아이콘 — 시간 감소'; m.msgT=0.9;
+      m.msg='다른 아이콘 — 시간 -'+(m.capPen||1.2).toFixed(1)+'초'; m.msgT=0.9;
     }
     return;
   }
@@ -3194,12 +3253,12 @@ function showHelp(){
     '· 윤게이 — NF소나타 150,000원 · 미니쿠퍼 250,000원 · 랭글러 320,000원 / 지찬수 — 시빅 180,000원 · 어코드 220,000원 · 렉서스 ES 300,000원 · GV80 400,000원 / 큐팀장 — 시빅 180,000원 · 카니발 330,000원(박스 보호 16%p) · 벤츠 E클래스 360,000원(존 +10% · 체력 -20%)<br>'+
     '· 자차 유지비는 1회 15,000~40,000원 수준으로 비쌉니다(버스는 1,500원 + 10km 초과 5km당 100원).<br>'+
     '· 출발지는 윤게이 <b>성남</b>(분당·판교), 지찬수 <b>일산</b>(고양), 큐팀장 <b>가락동</b>(송파·가락시장) — 매장까지 거리가 멀수록 유류비가 커집니다. 송파 Hojino·잠실은 가락동 3~4km / 성남 17~18km / 일산 40~41km, 강남·청담·삼성동은 가락동 8~9km, 한남·이태원·성수는 가락동 12~15km, 명동·남대문·동대문은 가락동 17~18km, 여의도 더현대는 가락동 22km, 홍대는 가락동 24km.<br><br>'+
-    '<b>기본 장착</b><br>· 윤게이(윤종진) → 🎒 프라다 백팩 (박스 보관: 검수 페널티 -4%p, 체력 소모 -30%)<br>· 지찬수 → 👟 조던 (나이키 라인 타이밍 +8, 검수 페널티 -2%p)<br>· 큐팀장 → ⌨️ 큐보드 (큐니 전용 커스텀 키보드: 오픈런 타이밍·사이즈 스나이핑 판정 보너스 +4, 검수 페널티 -2%p / 다둥이 아빠의 내공: 시작 자금 +10만원 · 나이키 매도 +6%)<br><br>'+
+    '<b>기본 장착</b><br>· 윤게이(윤종진) → 🎒 프라다 백팩 (박스 보관: 검수 페널티 -4%p, 체력 소모 -30%)<br>· 지찬수 → 👟 조던 (나이키 라인 타이밍 +8, 검수 페널티 -2%p)<br>· 큐팀장 → ⌨️ 큐보드 (큐니 전용 커스텀 키보드: 오픈런 타이밍·사이즈 스나이핑 판정 보너스 +4, 검수 페널티 -2%p / 다둥이 아빠의 내공: 시작 자금 +10만원 · 나이키 매도 +6%)<br>· <b>📵 부인의 게임 통제</b> — 큐팀장은 날이 바뀔 때 18% 확률로 부인에게 리셀 앱과 용돈을 뺏겨 <b>현금 -50,000원 · 체력 -15</b>를 잃습니다(현금이 모자라면 가진 만큼만).<br><br>'+
     '<b>Hojino</b><br>· 변호균이 만든 커스텀 브랜드 · 송파 쇼룸 드랍 · 세 캐릭터 모두 구매 가능<br>· 캡은 무난한 인기템, <b>티셔츠는 함정템</b> — 한 번 빨면 목 늘어나서 크림 검수 반송·페널티 위험이 높음<br>· 인기가 없어 웨이팅(줄서기 미니게임) 없이 <b>즉시 구매</b> — 교통비·체력만 내고 바로 가져옵니다.<br><br>'+
     '<b>3인 경쟁</b><br>· 타이틀에서 윤게이 · 지찬수 · 큐팀장 중 1명을 고르면 나머지 2명이 각자 자금·재고로 움직이는 AI 라이벌이 됩니다.<br>· 상단 HUD에 1~3위 순위와 1위와의 격차, 하루 마감 리포트에 두 라이벌의 활동이 각각 표시됩니다.<br><br>'+
     '<b>전용 라인</b><br>· 윤게이(윤종진) → 아디다스 이지 · 폴스미스 멀티 스트라이프 남방 (다른 캐릭터 구매 불가)<br>· 지찬수 → 조던 1 로얄토 250 · 555088-041, G-SHOCK MR-G 프로그맨 MRG-BF1000EB-1ADR 13,995,000원<br>· 큐팀장 → 나이키 ACG 라인(마운틴 플라이 2 로우 · 스미스 서밋 카고 팬츠 · 스톰핏 ADV 마운틴 재킷)과 에어 모어 업템포 96 검흰 (다른 캐릭터 구매 불가)<br><br>'+
     '<b>남대문 PX · 리바이스</b><br>· 리바이스는 남대문 PX 발매 — 택·가품 검수 리스크로 KREAM 검수 페널티 확률 +20%p<br><br>'+
-    '<b>🎮 오픈런 미니게임 (7종)</b><br>· 드랍마다 7종 중 하나가 출제됩니다 — ① 줄서기 타이밍(초록 존) ② 셔터 오픈 광클(3.6초 연타) ③ 번호표 순서(1→2→3→4) ④ 재입고 캐치(초록 불빛) ⑤ 🤖 봇 방지 캡차(같은 아이콘 3개 찾기 · 헛탭 -0.8초) ⑥ 👀 점원 눈치 보기(✅ 지금 전진일 때만 연타, 🚨 감시 중 탭은 뒤로 밀림) ⑦ 📏 목표 사이즈 스나이핑(제시 사이즈를 3회 연속 정확히).<br>· 미니게임 동안 BGM은 긴박한 <b>rush</b> 모드로 바뀌고, 끝나면 평소 음악으로 돌아옵니다.<br>· 성공하면 정가 구매, 실패하면 시세+6% 리세일가 매입 선택.<br><br>'+
+    '<b>🎮 오픈런 미니게임 (7종)</b><br>· 드랍마다 7종 중 하나가 출제됩니다 — ① 줄서기 타이밍(초록 존) ② 셔터 오픈 광클(3.6초 연타) ③ 번호표 순서(1→2→…→6 · 3.6초 · 텐트 대기 시 5개·4.6초) ④ 재입고 캐치(초록 불빛) ⑤ 🤖 봇 방지 캡차(4×4 16칸에서 같은 아이콘 4개 · 7초 · 헛탭 -1.2초, 텐트 대기 시 5개·9초) ⑥ 👀 점원 눈치 보기(✅ 지금 전진일 때만 연타, 🚨 감시 중 탭은 뒤로 밀림) ⑦ 📏 목표 사이즈 스나이핑(제시 사이즈를 3회 연속 정확히).<br>· 미니게임 동안 BGM은 긴박한 <b>rush</b> 모드로 바뀌고, 끝나면 평소 음악으로 돌아옵니다.<br>· 성공하면 정가 구매, 실패하면 시세+6% 리세일가 매입 선택.<br><br>'+
     '<b>현장 돌발 상황</b><br>· 매번 다릅니다 — 한파(체력 +4) · 폭우(체력 +3) · 리셀러 단속(커트라인 +6) · 선착순→번호표 변경(미니게임 변경) · 앞사람 이탈(커트라인 -8).<br>'+
     '· <b>캐릭터 전용 강제 이탈(9%)</b> — 윤게이는 줄을 서다 <b>🚕 여자친구 긴급 호출</b>로 택시를 타고 떠나며 택시비 15,000원이 나가고, 지찬수는 <b>🐚 "북"의 미역국집 전복 씻기 호출</b>로, 큐팀장은 <b>👧👦👶 애들 셋이 동시에 부르는 긴급 호출</b>로 급히 떠납니다. 모두 그 드랍은 실패로 끝나고 오늘 다시 도전할 수 없습니다.<br><br>'+
     '<b>🏕️ 전날 밤 텐트 대기</b><br>· 40만원 이상 또는 경쟁 3단계 드랍은 전날 밤 텐트를 칠 수 있습니다 — 체력 -20 · 캠프팅 비용 20,000원을 더 쓰는 대신 커트라인 -18, 존 확대, 목표 횟수 완화로 거의 확정 선점.<br>· 상점에서 <b>⛺ 스노우피크 어메니티돔 S(SDE-002RH, 350,000원)</b>를 사면 시즌 내내 텐트 대기 체력 소모가 <b>-5(20 → 15)</b>로 줄어듭니다.<br>· 밤샘 중 경비원 퇴거 경고 · 비 새는 텐트 · 옆 텐트 시벼 같은 돌발 상황이 생길 수 있습니다.<br><br>'+
