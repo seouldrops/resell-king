@@ -189,6 +189,11 @@ iframe{display:none}
 .btn.gold{background:linear-gradient(180deg,#ffd977,#f0b730);border:0;color:#231a00}
 .btn.ghost{background:#151c28;color:#b9c3d4}
 .btn:disabled{background:#1a2130;color:#57627a;border-color:#232c3d}
+/* 강조 버튼(primary·gold)이 disabled일 때도 확실히 회색 — 클래스가 남아도 구매 불가 상태가 드러난다 */
+.btn.primary:disabled,.btn.gold:disabled{background:#1a2130;color:#57627a;border:1px solid #232c3d}
+/* 모바일 탭 후 :focus/:hover 잔상으로 색이 바뀌지 않도록 */
+.btn:focus{outline:none}
+.btn:focus-visible{outline:2px solid rgba(198,255,61,.55);outline-offset:2px}
 .btn.sm{min-height:38px;font-size:11.5px;flex:0 0 auto;padding:0 12px}
 .lockbadge{display:block;word-break:keep-all;font-size:10.5px;font-weight:800;color:#ffb7b7;
   background:rgba(255,95,95,.08);border:1px solid rgba(255,95,95,.28);border-radius:10px;padding:7px 9px;margin-top:9px;line-height:1.45}
@@ -2040,8 +2045,9 @@ function renderHome(){
   var fd0=foodOf();
   var mn0=S.mealToday||0, mt0=S.mealTotal||0, fcost0=foodCost();
   var eatHint='시즌 누적 '+mt0+'회 섭취 · 6회부터 과식 위험('+fd0.sickIcon+' '+fd0.sickName+') · 오늘 '+mn0+'/3회'+(mn0>=3?' — 오늘 최대 3회 완료':'');
+  var canEat0=!(S.stamina>=100||S.cash<fcost0||mn0>=3);
   html+='<div class="foodrow"><span class="fi">'+(FTHUMB&&FTHUMB[fd0.img]?fthumb(fd0.img):fd0.icon)+'</span><div class="ft"><b>'+S.char.name+' 전용 · '+fd0.name+'</b><span>'+fd0.desc+'</span><span style="color:'+(mn0>=2?'#ffb46b':'#8fa6bd')+'">'+eatHint+'</span></div>'+
-    '<button class="btn sm" data-act="buy-food" '+(S.stamina>=100||S.cash<fcost0||mn0>=3?'disabled':'')+'>'+(mn0>=3?'오늘 완료':fmt(fcost0)+'원')+'</button></div>';
+    '<button class="btn sm '+(canEat0?'primary':'')+'" data-act="buy-food" '+(canEat0?'':'disabled')+'>'+(mn0>=3?'오늘 완료':fmt(fcost0)+'원')+'</button></div>';
   var vv=vehOf();
   html+='<div class="card"><h3>🚗 이동수단 <span class="hint">'+(S.vehicle==='walk'?'기본':'선택 적용중')+'</span></h3>'+
     '<div class="vehcur">'+vthumb(vv.id)+'<div class="vcinfo"><b>'+vv.name+'</b><span>'+vv.desc+'</span>'+
@@ -2244,9 +2250,10 @@ function renderShop(){
     '<div class="act"><button class="btn gold" data-act="rabbit">토끼홈 열기 ('+rabbitShown().length+'종)</button></div></div>';
   var fd=foodOf();
   var fcostS=foodCost(), mnS=S.mealToday||0;
+  var canEatS=!(S.cash<fcostS||S.stamina>=100||mnS>=3);
   html+='<div class="drop"><div class="top"><span class="store">'+fd.icon+' '+fd.name+'</span><span class="comp">'+S.char.name+' 전용</span></div>'+
     '<div class="nm">체력 +'+fd.heal+' 회복</div><div class="meta">'+fd.desc+'<br>시즌 누적 '+(S.mealTotal||0)+'회 · 오늘 '+mnS+'/3회 · 6회부터 과식 위험</div>'+
-    '<div class="act"><button class="btn primary" data-act="buy-food" '+(S.cash<fcostS||S.stamina>=100||mnS>=3?'disabled':'')+'>'+(mnS>=3?'오늘 최대 3회 완료':fmt(fcostS)+'원에 먹기')+'</button></div></div>';
+    '<div class="act"><button class="btn '+(canEatS?'primary':'')+'" data-act="buy-food" '+(canEatS?'':'disabled')+'>'+(mnS>=3?'오늘 최대 3회 완료':fmt(fcostS)+'원에 먹기')+'</button></div></div>';
   var pc=passCost(), cc=careCost();
   html+='<div class="drop"><div class="top"><span class="store">오픈런 패스권</span><span class="comp">🎫</span></div>'+
     '<div class="nm">현재 '+fmt(pc)+'원 <span class="muted" style="font-size:10px">(살수록 인상)</span></div><div class="meta">패스권 1장으로 즉시 입장 성공(정가 구매). 보유 '+S.passes+'장 · 시즌 구매 '+(S.passBuys||0)+'회<br><b style="color:#ffcf4a">기본 25,000원 + 구매할 때마다 +15,000원</b> — 다음 장 '+fmt(pc+15000)+'원</div>'+
@@ -3219,9 +3226,9 @@ function openMini(d, tent, bulk){
       defTotal:tent?1:2,defIdx:0,defOk:0,defWait:0,defActive:0,guardWin:comp===3?0.60:(comp===2?0.74:0.9),
       val:3.0,grade:null,finished:false,shake:0,flash:0,flashCol:'#8ef06a',
       msg:'',msgT:0,
-      rushT:3.6,rushTaps:0,rushTarget:Math.max(12,Math.round((28-tol*60-(comp-1)*3)*(tent?0.72:1))),
-      ordT:3.6,ordT0:3.6,ordN:6,ordIdx:0,ordWrong:0,ordSeq:[],ordBtns:[],
-      rsT:6.5,rsOn:false,rsLeft:0.7,catchN:0,rsNeed:tent?1:2,rsDelay:0,rsRect:null,
+      rushT:3.6,rushT0:3.6,rushTaps:0,rushTarget:Math.max(12,Math.round((28-tol*60-(comp-1)*3)*(tent?0.72:1))),
+      ordT:5.0,ordT0:5.0,ordN:6,ordIdx:0,ordWrong:0,ordSeq:[],ordBtns:[],
+      rsT:6.5,rsT0:6.5,rsOn:false,rsLeft:0.7,catchN:0,rsNeed:tent?1:2,rsDelay:0,rsRect:null,
       bulk:bulk||null,
       capT:tent?9:7,capT0:tent?9:7,capPen:tent?1.0:1.2,capTarget:'',capGrid:[],capHit:[],capFound:0,capNeed:tent?5:4,capWrong:0,capCells:[],
       clT:tent?11:9,clT0:tent?11:9,clG:0,clWatch:false,clWatchT:0,clCaught:0,
@@ -3358,9 +3365,9 @@ function mgInitKind(m){
     m.capHit=[]; for(var hh=0;hh<16;hh++) m.capHit.push(false);
     m.capFound=0;
   }else if(m.kind==='order'){
-    /* 1→N 번호표 · 기본 6개(텐트 대기 5개), 제한시간 3.6초(텐트 4.6초) */
+    /* 1→N 번호표 · 기본 6개(텐트 대기 5개), 제한시간 5.0초(텐트 6.0초) */
     m.ordN=m.tent?5:6;
-    m.ordT0=m.tent?4.6:3.6; m.ordT=m.ordT0;
+    m.ordT0=m.tent?6.0:5.0; m.ordT=m.ordT0;
     var seq=[]; for(var n=1;n<=m.ordN;n++) seq.push(n);
     m.ordSeq=shuffle(seq); m.ordIdx=0; m.ordWrong=0;
   }else if(m.kind==='clerk'){
@@ -3629,7 +3636,7 @@ function mgTimerBar(ctx,w,m,ratio,col,secs){
 }
 function mgDrawRush(ctx,w,h,m){
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.rushT/3.6,m.rushT<1?'#ff5f5f':'#5ad1ff',m.rushT);
+  mgTimerBar(ctx,w,m,m.rushT/(m.rushT0||3.6),m.rushT<1?'#ff5f5f':'#5ad1ff',m.rushT);
   mgSceneBanner(ctx,w,m,108);
   ctx.textAlign='center';
   ctx.fillStyle='#eef2f9'; ctx.font='900 26px -apple-system,system-ui,sans-serif';
@@ -3646,7 +3653,7 @@ function mgDrawRush(ctx,w,h,m){
 }
 function mgDrawOrder(ctx,w,h,m){
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.ordT/(m.ordT0||3.6),m.ordT<1.2?'#ff5f5f':'#5ad1ff',m.ordT);
+  mgTimerBar(ctx,w,m,m.ordT/(m.ordT0||5.0),m.ordT<1.2?'#ff5f5f':'#5ad1ff',m.ordT);
   mgSceneBanner(ctx,w,m,108);
   var top=m.scene?152:134;
   ctx.textAlign='center'; ctx.fillStyle='#8b95a9'; ctx.font='800 11.5px '+SANS_FONT;
@@ -3672,7 +3679,7 @@ function mgDrawOrder(ctx,w,h,m){
 }
 function mgDrawRestock(ctx,w,h,m){
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.rsT/6.5,m.rsT<1.5?'#ff5f5f':'#5ad1ff',m.rsT);
+  mgTimerBar(ctx,w,m,m.rsT/(m.rsT0||6.5),m.rsT<1.5?'#ff5f5f':'#5ad1ff',m.rsT);
   mgSceneBanner(ctx,w,m,108);
   ctx.textAlign='center';
   ctx.fillStyle=m.rsOn?'#c6ff3d':'#8b95a9'; ctx.font='900 20px -apple-system,system-ui,sans-serif';
@@ -3696,11 +3703,25 @@ function mgToTiming(){
   SFX.tap();
 }
 
+/* 각 모드의 제한시간이 0이 되어 끝났는지 — 0.0s 마지막 프레임을 그릴지 판단 */
+function mgTimeUp(m){
+  if(m.kind==='captcha') return m.capT<=0;
+  if(m.kind==='clerk')   return m.clT<=0;
+  if(m.kind==='size')    return m.szT<=0;
+  if(m.kind==='rush')    return m.rushT<=0;
+  if(m.kind==='order')   return m.ordT<=0;
+  if(m.kind==='restock') return m.rsT<=0;
+  if(m.phase==='queue')  return m.time<=0;
+  return false;
+}
+
 function mgFinish(){
   var m=MG;
   if(m.finished) return;
   m.finished=true;
   if(m.raf) cancelAnimationFrame(m.raf);
+  /* 제한시간이 0으로 끝난 경우 — 바가 0.0s까지 비워진 마지막 프레임을 한 번 더 그린 뒤 결과 모달로 넘어간다 */
+  if(mgTimeUp(m)) mgDraw();
 
   var tb=0, hits=m.hits, extra='';
   if(m.kind==='timing'){
@@ -3859,7 +3880,7 @@ function mgTap(cx,cy){
     if(!hit){ return; }
     if(hit.n===m.ordIdx+1){
       m.ordIdx++; m.flash=1; m.flashCol='#8ef06a'; SFX.hit();
-      if(m.ordIdx>=4) mgFinish();
+      if(m.ordIdx>=m.ordN) mgFinish();
     }else{
       m.ordWrong++; m.ordT=Math.max(0,m.ordT-0.7);
       m.flash=1; m.flashCol='#ff5f5f'; m.shake=1; SFX.miss();
@@ -4058,7 +4079,7 @@ function showHelp(){
     '<b>전용 라인</b><br>· 윤게이(윤종진) → 아디다스 이지 3종 · 폴스미스 멀티 스트라이프 남방 · <b>에어포스 1 로우 검은완창</b> · <b>르브론 클리블랜드 #23 스윙맨 저지</b> (다른 캐릭터 구매 불가)<br>· 지찬수 → 조던 1 로얄토 250 · 555088-041, G-SHOCK MR-G 프로그맨 MRG-BF1000EB-1ADR 13,995,000원, <b>조던 11 레트로 레전드 블루(하늘색)</b>, <b>하든 휴스턴 #13 스윙맨 저지</b><br>· 큐팀장 → 나이키 ACG 라인(마운틴 플라이 2 로우 · 스미스 서밋 카고 팬츠 · 스톰핏 ADV 마운틴 재킷), 에어 모어 업템포 96 검흰, <b>에어포스 1 로우 하늘완창</b>, <b>테이텀 보스턴 #0 스윙맨 저지</b><br><br>'+
     '<b>🏅 스포츠 레전드 라인</b><br>· NBA 스토어 홍대 — 데미안 릴라드 포틀랜드 #0 · 지미 버틀러 마이애미 #22 · 세스 커리 샬럿 #30 · 야니스 아데토쿤보 밀워키 #34 · 앤서니 에드워즈 미네소타 #5 · 조엘 엠비드 필라델피아 #21 · SGA 오클라호마시티 #2 · 클레이 탐슨 골든스테이트 #11 스윙맨 저지<br>· 시그니처 농구화 — 커리 플로우 10(언더아머 명동) · 줌 프릭 6(이태원 나이키) · AE 1(아디다스 강남) · 엠비드 원(언더아머 명동) · 컨버스 SHAI 001(컨버스 홍대) · 안타 KT 9(안타 강남)<br>· <b>NBA 한정판 전용</b> — 윤게이 르브론 레이커스 #23 한정판 · 지찬수 스테픈&세스 커리 형제 한정판 세트 · 큐팀장 케빈 듀란트 골든스테이트 #35 한정판 (다른 캐릭터 구매 불가, 하루 전용 드랍 로테이션)<br>· KBL 레전드 스토어 잠실 — 하승진(KCC #32) · 이현중(국가대표 #7) · 허재(기아 엔터프라이즈 #9) · 한기범(기아자동차 #15) · 서장훈(삼성 썬더스 #11) 유니폼<br>· KBO 야구회관 스토어(도곡) — 추신수 외야 글러브 · 이대호 빅보이 시그니처 배트 · 류현진(한화 #99) · 오타니(LA 다저스 #17) 저지<br>· 뉴에라 명동 — 양키스 · 화이트삭스 · 타이거즈 · 레드삭스 <b>59FIFTY 리미티드</b> 볼캡(월드시리즈·스페셜 패치 한정판, 일반 캡보다 리셀 프리미엄·경쟁도 높음)<br>· <b>영등포 타임스퀘어 나이키</b> — 조던 1 시카고 리마스터 · 에어맥스 1 애니버서리 · 덩크 짐 레드 · 에어포스 1 타임스퀘어 한정 패키지<br>· <b>노스페이스 콜라보</b> — 슈프림 스터디드 눕시 · 카우스 레트로 1996 눕시 · 구찌 눕시 · MM6 써클 히말라야 / <b>꼼데가르송 한남</b> — 플레이 하트 가디건 · 컨버스 척70 · 나이키 코치 재킷<br>· 거리(가락동·성남·일산) — 잠실 KBL 4·17·40km, 도곡 KBO 8·14·33km, 명동 뉴에라 17·27·24km, 타임스퀘어 23·29·23km, 꼼데 한남 13·21·30km, 대한미역 가락동 3·18·41km.<br><br>'+
     '<b>남대문 PX · 리바이스</b><br>· 리바이스는 남대문 PX 발매 — 택·가품 검수 리스크로 KREAM 검수 페널티 확률 +20%p<br><br>'+
-    '<b>🎮 오픈런 미니게임 (7종)</b><br>· 드랍마다 7종 중 하나가 출제됩니다 — ① 줄서기 타이밍(초록 존) ② 셔터 오픈 광클(3.6초 연타) ③ 번호표 순서(1→2→…→6 · 3.6초 · 텐트 대기 시 5개·4.6초) ④ 재입고 캐치(초록 불빛) ⑤ 🤖 봇 방지 캡차(4×4 16칸에서 같은 아이콘 4개 · 7초 · 헛탭 -1.2초, 텐트 대기 시 5개·9초) ⑥ 👀 점원 눈치 보기(✅ 지금 전진일 때만 연타, 🚨 감시 중 탭은 뒤로 밀림) ⑦ 📏 목표 사이즈 스나이핑(제시 사이즈를 3회 연속 정확히).<br>· 각 미니게임 상단 바에 <b>남은 시간(초)</b>이 숫자로 표시되고 실제 시간과 같이 줄어듭니다. 오답·헛탭으로 시간이 0이 되면 즉시 종료됩니다.<br>· ① 줄서기의 <b>새치기 방어</b>는 새치기꾼이 뜨기 전(<b>경계 중</b>)에 탭하면 헛손질로 <b>새치기 당한 것으로 처리</b>(방어 실패)되고 바로 다음 새치기꾼이 나옵니다 — 경계 중엔 탭하지 말고 뜨는 순간에만 탭하세요.<br>· 미니게임 동안 BGM은 긴박한 <b>rush</b> 모드로 바뀌고, 끝나면 평소 음악으로 돌아옵니다.<br>· 성공하면 정가 구매, 실패하면 시세+6% 리세일가 매입 선택.<br><br>'+
+    '<b>🎮 오픈런 미니게임 (7종)</b><br>· 드랍마다 7종 중 하나가 출제됩니다 — ① 줄서기 타이밍(초록 존) ② 셔터 오픈 광클(3.6초 연타) ③ 번호표 순서(1→2→…→6 · 5.0초 · 텐트 대기 시 5개·6.0초) ④ 재입고 캐치(초록 불빛) ⑤ 🤖 봇 방지 캡차(4×4 16칸에서 같은 아이콘 4개 · 7초 · 헛탭 -1.2초, 텐트 대기 시 5개·9초) ⑥ 👀 점원 눈치 보기(✅ 지금 전진일 때만 연타, 🚨 감시 중 탭은 뒤로 밀림) ⑦ 📏 목표 사이즈 스나이핑(제시 사이즈를 3회 연속 정확히).<br>· 각 미니게임 상단 바에 <b>남은 시간(초)</b>이 숫자로 표시되고 실제 시간과 같이 줄어듭니다. 오답·헛탭으로 시간이 0이 되면 즉시 종료됩니다.<br>· ① 줄서기의 <b>새치기 방어</b>는 새치기꾼이 뜨기 전(<b>경계 중</b>)에 탭하면 헛손질로 <b>새치기 당한 것으로 처리</b>(방어 실패)되고 바로 다음 새치기꾼이 나옵니다 — 경계 중엔 탭하지 말고 뜨는 순간에만 탭하세요.<br>· 미니게임 동안 BGM은 긴박한 <b>rush</b> 모드로 바뀌고, 끝나면 평소 음악으로 돌아옵니다.<br>· 성공하면 정가 구매, 실패하면 시세+6% 리세일가 매입 선택.<br><br>'+
     '<b>현장 돌발 상황</b><br>· 매번 다릅니다 — 한파(체력 +4) · 폭우(체력 +3) · 리셀러 단속(커트라인 +6) · 선착순→번호표 변경(미니게임 변경) · 앞사람 이탈(커트라인 -8).<br>'+
     '· <b>캐릭터 전용 강제 이탈(9%)</b> — 윤게이는 줄을 서다 <b>🚕 여자친구 긴급 호출</b>로 택시를 타고 떠나며 택시비 15,000원이 나가고, 지찬수는 <b>🐚 "북"의 미역국집 전복 씻기 호출</b>로, 큐팀장은 <b>👧👦👶 애들 셋이 동시에 부르는 긴급 호출</b>로 급히 떠납니다. 모두 그 드랍은 실패로 끝나고 오늘 다시 도전할 수 없습니다.<br><br>'+
     '<b>🏕️ 전날 밤 텐트 대기</b><br>· 40만원 이상 또는 경쟁 3단계 드랍은 전날 밤 텐트를 칠 수 있습니다 — 체력 -20 · 캠프팅 비용 20,000원을 더 쓰는 대신 커트라인 -18, 존 확대, 목표 횟수 완화로 거의 확정 선점.<br>· 상점에서 <b>⛺ 스노우피크 어메니티돔 S(SDE-002RH, 350,000원)</b>를 사면 시즌 내내 텐트 대기 체력 소모가 <b>-5(20 → 15)</b>로 줄어듭니다.<br>· 밤샘 중 경비원 퇴거 경고 · 비 새는 텐트 · 옆 텐트 시벼 같은 돌발 상황이 생길 수 있습니다.<br><br>'+
