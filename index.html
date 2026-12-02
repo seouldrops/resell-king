@@ -1039,7 +1039,7 @@ function renderHome(){
 
   html+='<div class="card"><h3>👟 오늘의 오픈런 <span class="hint">'+S.drops.length+'개 드랍</span></h3>'+
     '<div class="line">참여 가능 <b>'+plays+'건</b> · 잠금 '+(lockCount)+'건 · 완료 '+S.drops.filter(function(d){return d.done;}).length+'건<br>'+
-    '체력 1회당 <b>'+dropStaminaRange()+'</b>(가격대벌) · 보유 체력 <b>'+Math.round(S.stamina)+'</b></div>'+
+    '체력 1회당 <b>'+dropStaminaRange()+'</b>(가격대별) · 보유 체력 <b>'+Math.round(S.stamina)+'</b></div>'+
     '<div class="act" style="margin-top:10px"><button class="btn primary" data-act="tab" data-tab="drop">드랍 라인 보기</button></div></div>';
 
   html+='<div class="card"><h3>🎯 오늘의 목표</h3><div class="line">'+
