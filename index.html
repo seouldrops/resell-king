@@ -1370,7 +1370,7 @@ function renderHeader(){
   $('#hBar').innerHTML=bars;
   $('#btnMute').textContent=S.muted?'🔇':'🔊';
   var g=$('#hGear'); if(g){g.textContent=S.char.gear.icon+' '+S.char.gear.name; g.title=S.char.gear.eff;}
-  var pen=$('#hPen'); if(pen){ var blk=(S.cheatBlockDay===S.day); pen.style.display=blk?'':'none'; if(blk) pen.title='더치트(TheCheat) 등재 — 오늘 KREAM·중고나라 거래 정지'; }
+  var pen=$('#hPen'); if(pen){ var blk=(S.cheatBlockDay>=S.day); pen.style.display=blk?'':'none'; if(blk) pen.title='더치트(TheCheat) 등재 — 오늘과 내일(2일간) KREAM·중고나라 거래 정지'; }
 }
 
 function renderView(){
@@ -1600,7 +1600,7 @@ function renderInv(){
     var tot=sp*lot.qty;
     html+='<div class="lot">'+
       '<div class="l1">'+thumb(it,'lthumb')+'<span class="badge '+BRANDS[it.brand].cls+'">'+BRANDS[it.brand].name+'</span>'+
-      '<div class="lnm">'+it.name+(lot.qty>1?' <span style="color:#8b95a9">×'+lot.qty+'</span>':'')+'</div></div>'+
+      '<div class="lnm">'+it.name+(lot.qty>1?' <span style="color:#8b95a9">×'+lot.qty+'</span>':'')+(lot.rabbit?' <span style="font-size:9px;font-weight:800;color:#c8b6ff;border:1px solid #3a2f55;border-radius:5px;padding:0 3px;vertical-align:2px">🐇 직구</span>':'')+'</div></div>'+
       '<div class="l2"><div class="prices">매입 <b>'+fmt(lot.buy)+'</b>원 · 시세 <b>'+fmt(sp)+'</b>원<br>'+
         '<span style="font-size:9.5px">DAY '+lot.day+' 매입 · 평가 '+fmt(tot)+'원</span><br>'+
         '<span style="font-size:9.5px">'+boxLabel(lot.box||'mint')+' · KREAM 검수 페널티 '+Math.round(sellRisk(lot,false)*100)+'%</span></div>'+
@@ -1717,7 +1717,7 @@ function buyLux(u){
 }
 function doLuxBuy(u){
   var L=findLux(u); if(!L||L.done){closeModal();return;}
-  if(tradeBlocked()){ closeModal(); toast('🚨 더치트 등재 — 오늘은 중고나라 거래가 정지되었습니다','bad'); return; }
+  if(tradeBlocked()){ closeModal(); toast('🚨 더치트 등재 — 오늘·내일(2일간) 중고나라 거래가 정지되었습니다','bad'); return; }
   if(S.cash<L.ask){toast('현금이 부족합니다.');closeModal();return;}
   var it=CAT[L.itemId], ask=L.ask;
   S.cash-=ask; S.pendingLux=null;
@@ -1751,13 +1751,13 @@ function doLuxBuy(u){
 }
 
 /* ---------------- 액션 ---------------- */
-function addLot(inv,itemId,price,day,box){
-  var lot=null;
+function addLot(inv,itemId,price,day,box,rabbit){
+  var lot=null, rb=!!rabbit;
   for(var i=0;i<inv.length;i++){
-    if(inv[i].itemId===itemId&&inv[i].buy===price&&(inv[i].box||'mint')===(box||'mint')){lot=inv[i];break;}
+    if(inv[i].itemId===itemId&&inv[i].buy===price&&(inv[i].box||'mint')===(box||'mint')&&!!inv[i].rabbit===rb){lot=inv[i];break;}
   }
   if(lot) lot.qty++;
-  else inv.push({uid:uid(),itemId:itemId,qty:1,buy:price,day:day,box:box||'mint'});
+  else inv.push({uid:uid(),itemId:itemId,qty:1,buy:price,day:day,box:box||'mint',rabbit:rb?true:undefined});
 }
 function markDrop(d,result){d.done=true;d.result=result;}
 
@@ -1900,6 +1900,7 @@ function sellRisk(lot,useCare){
   if(it.bulky) base+=0.08;
   if(it.px) base+=0.20;
   if(it.lux) base+=0.12;
+  if(lot.rabbit) base+=0.15;              /* 토끼홈 직구 — 가품 의심 검수 리스크 +15%p */
   return clamp(base,0.02,0.65);
 }
 function rejectRisk(lot,useCare){
@@ -1912,12 +1913,13 @@ function rejectRisk(lot,useCare){
   if(CAT[lot.itemId].trap) base+=0.06;
   if(CAT[lot.itemId].px) base+=0.03;
   if(CAT[lot.itemId].lux) base+=0.04;
+  if(lot.rabbit) base+=0.03;              /* 토끼홈 직구 — 반송 리스크 +3%p */
   return clamp(base,0,0.20);
 }
-function tradeBlocked(){ return S.cheatBlockDay===S.day; }
+function tradeBlocked(){ return S.cheatBlockDay>=S.day; }   /* 등재일 포함 다음 날까지 2일 정지 */
 function openSaleModal(uid,all){
   var lot=findLot(uid); if(!lot) return;
-  if(tradeBlocked()){ toast('🚨 더치트 등재 — 오늘은 KREAM 거래가 정지되었습니다','bad'); return; }
+  if(tradeBlocked()){ toast('🚨 더치트 등재 — 오늘·내일(2일간) KREAM 거래가 정지되었습니다','bad'); return; }
   S.pendingSale={uid:uid,all:all,care:false,ch:'kream'};
   renderSaleModal();
 }
@@ -1931,8 +1933,9 @@ function renderSaleModal(){
   var it=CAT[lot.itemId], sp=sellPriceOf(it), qty=ps.all?lot.qty:1;
   var risk=sellRisk(lot,ps.care), rej=rejectRisk(lot,ps.care);
   var fee=Math.round(sp*qty*0.05);
-  var cheatP=(it.lux||it.trap||it.px)?0.12:0.03;
+  var cheatP=(it.lux||it.trap||it.px||lot.rabbit)?0.12:0.05;
   var jp=joongScamP(it), jExp=Math.round(sp*qty*0.95);
+  var jCheatP=(it.lux||it.trap||it.px||lot.rabbit)?0.24:0.10;   /* 허위 신고·분쟁 고려 */
   var h='<div class="modhd">'+thumb(it,'modthumb')+'<div class="modhead"><h2>판매 채널 선택</h2><div class="sub" style="margin:0">'+it.name+(qty>1?' ×'+qty:'')+' · 시세가 '+fmt(sp)+'원</div></div></div>';
   h+='<div class="chrow">'+
     '<button class="chbtn'+(ch==='kream'?' on':'')+'" data-act="chset" data-ch="kream">⚡ KREAM 검수<br><i>수수료 5% · 검수 리스크</i></button>'+
@@ -1944,11 +1947,12 @@ function renderSaleModal(){
     h+='<div class="rrow buy"><span class="ic">'+S.char.gear.icon+'</span><span>기본 장착 '+S.char.gear.name+' — '+S.char.gear.short+'</span></div>';
     if(it.px) h+='<div class="rrow fail"><span class="ic">🏷</span><span>남대문 PX 출처 · KREAM 검수 페널티 주의 (+20%p)</span></div>';
     if(it.lux) h+='<div class="rrow fail"><span class="ic">💎</span><span>명품 · 가품 의심 검수 리스크 (+12%p)</span></div>';
+    if(lot.rabbit) h+='<div class="rrow fail"><span class="ic">🐇</span><span>토끼홈 직구 · 가품 의심 검수 리스크 (+15%p)</span></div>';
     h+='<div class="mbig"><span>검수 페널티 확률</span><b style="color:'+(risk>0.25?'#ff5f5f':'#ffcf4a')+'">'+Math.round(risk*100)+'% · 최대 15% 차감</b></div>';
     h+='<div class="mbig"><span>검수 불합격(반송) 확률</span><b>'+Math.round(rej*100)+'%</b></div>';
     h+='<div class="mbig"><span>KREAM 판매 수수료 5%</span><b style="color:#ffcf4a">-'+fmt(fee)+'원</b></div>';
     h+='<div class="mbig"><span>예상 수령액</span><b style="color:#c6ff3d">'+fmt(Math.round(sp*qty*(1-risk*0.125))-fee)+'원</b></div>';
-    h+='<div class="mbig"><span>🚨 더치트 신고 등재 위험</span><b style="color:'+(cheatP>0.05?'#ff5f5f':'#9aa5b9')+'">'+Math.round(cheatP*100)+'%</b></div>';
+    h+='<div class="mbig"><span>🚨 더치트 신고 등재 위험</span><b style="color:'+(cheatP>=0.05?'#ff5f5f':'#9aa5b9')+'">'+Math.round(cheatP*100)+'%</b></div>';
     h+='<button class="btn '+(ps.care?'gold':'ghost')+'" style="width:100%;margin-top:10px" data-act="caretoggle" '+(S.careKits<=0?'disabled':'')+'>'+
        (S.careKits>0?('박스 케어 킷 '+(ps.care?'적용중 ✓':'적용하기')+' (보유 '+S.careKits+')'):'박스 케어 킷 없음 — 상점에서 구매')+'</button>';
   }else{
@@ -1957,7 +1961,8 @@ function renderSaleModal(){
     h+='<div class="mbig"><span>판매 수수료</span><b style="color:#3ddc84">0원 (없음)</b></div>';
     h+='<div class="mbig"><span>예상 수령액</span><b style="color:#c6ff3d">'+fmt(jExp)+'원</b></div>';
     h+='<div class="mbig"><span>🚨 사기 위험</span><b style="color:#ff5f5f">'+Math.round(jp*100)+'%</b></div>';
-    h+='<div class="rrow fail"><span class="ic">⚠️</span><span>걸리면 물건도 판매 대금도 못 받습니다 — 입금 전 가로채기·벽돌 반품</span></div>';
+    h+='<div class="mbig"><span>🚨 더치트 신고 등재 위험</span><b style="color:#ff5f5f">'+Math.round(jCheatP*100)+'%</b></div>';
+    h+='<div class="rrow fail"><span class="ic">⚠️</span><span>판매 성공 후 허위 신고·분쟁이 접수되면 다음 날 더치트 등재 — 합의금(판매가 30%+5만원)·2일간 거래 정지</span></div>';
   }
   h+='<button class="btn primary" style="width:100%;margin-top:10px;min-height:50px" data-act="dosell">'+
      (ch==='kream'?'KREAM 판매 진행 ':'중고나라 판매 진행 ')+won(ch==='kream'?sp*qty:jExp)+'</button>';
@@ -1976,12 +1981,20 @@ function sellLot(uid,all,useCare,ch){
     lot.qty-=qty;
     if(lot.qty<=0) S.inv=S.inv.filter(function(l){return l!==lot;});
     S.cash+=jcash;
+    /* 중고나라도 판매 성공 후 허위 신고·분쟁으로 더치트 등재될 수 있다 — 일반 10% · 리스크 품목 24% */
+    var jCheatP=(it.lux||it.trap||it.px||lot.rabbit)?0.24:0.10;
+    var jCheat=(soldN>0&&Math.random()<jCheatP);
+    if(jCheat){
+      if(!S.cheats) S.cheats=[];
+      S.cheats.push({due:S.day+1,itemId:it.id,price:jcash,day:S.day});
+    }
     S.trades.push({itemId:it.id,buy:lot.buy,sell:sp,qty:soldN,lost:lostN,fee:0,ch:'joongna',
-      profit:jcash-lot.buy*qty,penalty:0,penaltyPct:0,rejected:0,day:S.day,care:false,cheat:false});
+      profit:jcash-lot.buy*qty,penalty:0,penaltyPct:0,rejected:0,day:S.day,care:false,cheat:jCheat});
     closeModal(); S.pendingSale=null;
     var jmsg=[];
     if(soldN>0) jmsg.push('중고나라 판매 '+soldN+'점 · +'+won(jcash));
     if(lostN>0) jmsg.push('🚨 사기 피해 '+lostN+'점 — 물건·대금 모두 손실');
+    if(jCheat) jmsg.push('🚨 판매 후 허위 신고 접수 — 내일 더치트 등재 위험');
     if(!jmsg.length) jmsg.push('판매 실패');
     if(lostN>0){ SFX.lose(); toast(jmsg.join(' · '),'bad'); } else { SFX.coin(); toast(jmsg.join(' · '),'ok'); }
     render(); return;
@@ -2002,7 +2015,7 @@ function sellLot(uid,all,useCare,ch){
   if(lot.qty<=0) S.inv=S.inv.filter(function(l){return l!==lot;});
   var fee=Math.round(sp*qtySold*0.05);          /* KREAM 판매 수수료 5% */
   S.cash+=cashIn-fee;
-  var cheatP=(it.lux||it.trap||it.px)?0.12:0.03; /* 리스크 품목은 분쟁·가품 신고 위험이 높다 */
+  var cheatP=(it.lux||it.trap||it.px||lot.rabbit)?0.12:0.05; /* 리스크 품목·직구는 분쟁·가품 신고 위험이 높다 */
   var cheatHit=(qtySold>0&&Math.random()<cheatP);
   S.trades.push({itemId:it.id,buy:lot.buy,sell:sp,qty:qtySold,fee:fee,profit:(sp-lot.buy)*qtySold-penalty-fee,
     penalty:penalty,penaltyPct:pct,rejected:rejCount,day:S.day,care:!!useCare,cheat:cheatHit,ch:'kream'});
@@ -2125,7 +2138,7 @@ function openRabbit(){
       '<div class="riskbadge">⚠️ 먹튀 30% · 관세 40%</div></div></div>'+
       '<div class="act"><button class="btn '+(can?'gold':'')+'" data-act="rabbitbuy" data-id="'+it.id+'" '+(can?'':'disabled')+'>'+(can?'직구 주문 '+fmt(price)+'원':'현금 부족')+'</button></div></div>';
   }
-  h+='<div class="muted" style="font-size:10.5px;padding:2px 4px 8px;line-height:1.6">· 주문 즉시 결제됩니다. 취소·환불 불가.<br>· 관세가 붙으면 실매입가가 올라가 차익이 줄어듭니다.<br>· 도착한 물건은 보관함에서 확인하세요.</div>';
+  h+='<div class="muted" style="font-size:10.5px;padding:2px 4px 8px;line-height:1.6">· 주문 즉시 결제됩니다. 취소·환불 불가.<br>· 관세가 붙으면 실매입가가 올라가 차익이 줄어듭니다.<br>· 도착한 물건은 보관함에서 확인하세요. 직구 상품은 🐇 직구로 표시되고 KREAM 재판매 시 가품 의심 페널티 +15%p·더치트 12%가 붙습니다.</div>';
   h+='<button class="btn ghost" style="width:100%" data-act="closemodal">닫기</button>';
   modal(h);
 }
@@ -2146,7 +2159,7 @@ function doRabbitBuy(id){
   var duty=Math.random()<0.40?Math.round(price*(0.20+Math.random()*0.10)/1000)*1000:0;   /* 통관 관세 40% */
   var pay=Math.min(duty,S.cash);
   S.cash-=pay;
-  addLot(S.inv,it.id,price+pay,S.day,'mint'); S.buys++;
+  addLot(S.inv,it.id,price+pay,S.day,'mint',true); S.buys++;   /* 토끼홈 직구 출처 표시 */
   SFX.coin();
   var h2='<h2 style="color:'+(pay?'#ffd479':'#c6ff3d')+'">'+(pay?'📑 관세·부가세 폭탄':'✅ 직구 성공')+'</h2><div class="sub">토끼홈 미국 직구 · '+it.name+'</div>';
   h2+='<div class="line" style="margin-bottom:10px">'+(pay?'통관에서 목록통관이 배제됐습니다. 세관 고지서를 납부하고 물건을 받았습니다.':'세관을 무사통과해 집 앞까지 도착했습니다.')+'</div>';
@@ -2311,12 +2324,12 @@ function nextDay(){
       cRows+='<div class="scorerow"><span>'+CAT[hits[hj].itemId].name+' · 판매가 '+fmt(hits[hj].price)+'원</span><b>합의금 '+fmt(f)+'원</b></div>';
     }
     if(fineAll>0){
-      S.cash-=fineAll; S.cheatBlockDay=S.day;
+      S.cash-=fineAll; S.cheatBlockDay=S.day+1;
       cheatHtml='<h2 style="color:#ff7d7d">🚨 더치트(TheCheat) 등재</h2><div class="sub">사기 이력 등재 · 합의금 청구</div>'+
-        '<div class="line" style="margin-bottom:8px">어제 판매한 물건의 구매자가 분쟁·가품 의심 신고를 접수했습니다. 판매가의 30% 합의금과 위자료 50,000원을 물고, 오늘 하루 KREAM·중고나라 거래가 정지됩니다.</div>'+
+        '<div class="line" style="margin-bottom:8px">어제 판매한 물건의 구매자가 분쟁·가품 의심 신고를 접수했습니다. 판매가의 30% 합의금과 위자료 50,000원을 물고, 오늘과 내일(2일간) KREAM·중고나라 거래가 정지됩니다.</div>'+
         cRows+
         '<div class="mbig"><span>합의금·위자료</span><b style="color:#ff5f5f">-'+fmt(fineAll)+'원</b></div>'+
-        '<div class="mbig"><span>거래 정지</span><b>DAY '+S.day+' 하루 · KREAM · 중고나라</b></div>';
+        '<div class="mbig"><span>거래 정지</span><b>DAY '+S.day+'~'+(S.day+1)+' (2일간) · KREAM · 중고나라</b></div>';
     }
   }
   S.stamina=clamp(S.stamina+40,0,100);
@@ -2498,25 +2511,33 @@ function openMini(d, tent, bulk){
 
 function mgFrame(now){
   if(!MG||MG.finished) return;
-  var dt=Math.min(0.05,(now-MG.last)/1000); MG.last=now;
-  mgUpdate(dt);
+  if(document.hidden){ MG.last=now; MG.raf=requestAnimationFrame(mgFrame); return; }
+  var raw=(now-MG.last)/1000; MG.last=now;
+  if(!(raw>0)) raw=0;
+  var dt=Math.min(0.05,raw);   /* 애니메이션·연출용(끊김 방지) */
+  mgUpdate(dt,raw);            /* 타이머는 실제 경과 시간(raw)으로 차감 → 화면 숫자·바와 벽시계가 일치 */
   if(!MG||MG.finished) return;
   mgDraw();
   MG.raf=requestAnimationFrame(mgFrame);
 }
+/* 탭 전환·백그라운드에서 돌아오면 기준 시각을 리셋 — 안 본 시간을 타이머에서 빼지 않는다 */
+document.addEventListener('visibilitychange',function(){
+  if(MG&&!MG.finished) MG.last=performance.now();
+});
 
-function mgUpdate(dt){
+function mgUpdate(dt,tdt){
   var m=MG;
+  if(tdt===undefined) tdt=dt;
   m.shake=Math.max(0,m.shake-dt*4);
   m.flash=Math.max(0,m.flash-dt*3);
   m.msgT=Math.max(0,m.msgT-dt);
   if(m.kind==='captcha'){
-    m.capT-=dt; if(m.capT<=0){ m.capT=0; mgFinish(); }
+    m.capT-=tdt; if(m.capT<=0){ m.capT=0; mgFinish(); }
     return;
   }
   if(m.kind==='clerk'){
-    m.clT-=dt; if(m.clT<=0){ m.clT=0; mgFinish(); return; }
-    m.clWatchT-=dt;
+    m.clT-=tdt; if(m.clT<=0){ m.clT=0; mgFinish(); return; }
+    m.clWatchT-=tdt;
     if(m.clWatchT<=0){
       m.clWatch=!m.clWatch;
       if(m.clWatch){ m.clWatchT=Math.max(0.55,1.05-(m.comp-1)*0.12); SFX.alert(); }
@@ -2525,24 +2546,24 @@ function mgUpdate(dt){
     return;
   }
   if(m.kind==='size'){
-    m.szT-=dt; if(m.szT<=0){ m.szT=0; mgFinish(); }
+    m.szT-=tdt; if(m.szT<=0){ m.szT=0; mgFinish(); }
     return;
   }
   if(m.kind==='rush'){
-    m.rushT-=dt;
+    m.rushT-=tdt;
     if(m.rushT<=0){ m.rushT=0; mgFinish(); }
     return;
   }
   if(m.kind==='order'){
-    m.ordT-=dt;
+    m.ordT-=tdt;
     if(m.ordT<=0){ m.ordT=0; mgFinish(); }
     return;
   }
   if(m.kind==='restock'){
-    m.rsT-=dt;
-    if(m.rsDelay>0) m.rsDelay-=dt;
+    m.rsT-=tdt;
+    if(m.rsDelay>0) m.rsDelay-=tdt;
     if(m.rsT<=0){ m.rsT=0; mgFinish(); return; }
-    m.rsLeft-=dt;
+    m.rsLeft-=tdt;
     if(m.rsLeft<=0){
       m.rsOn=!m.rsOn;
       m.rsLeft=m.rsOn?(0.42+Math.random()*0.30):(0.45+Math.random()*0.55);
@@ -2551,25 +2572,25 @@ function mgUpdate(dt){
     return;
   }
   if(m.phase==='queue'){
-    m.p+=m.dir*m.speed*dt;
+    m.p+=m.dir*m.speed*tdt;
     if(m.p>=1){m.p=1;m.dir=-1;}
     if(m.p<=0){m.p=0;m.dir=1;}
-    m.time-=dt;
-    if(m.time<=0){ mgFinish(); }
+    m.time-=tdt;
+    if(m.time<=0){ m.time=0; mgFinish(); return; }
   }else if(m.phase==='guard'){
     if(m.defActive>0){
-      m.defActive-=dt;
+      m.defActive-=tdt;
       if(m.defActive<=0){
         m.defActive=0; m.defIdx++; m.flash=1; m.flashCol='#ff5f5f'; m.shake=1;
         m.msg='뚫렸다! 새치기 당함'; m.msgT=1.2; SFX.miss();
         if(m.defIdx>=m.defTotal) mgToTiming(); else m.defWait=ri(700,1500)/1000;
       }
     }else{
-      m.defWait-=dt;
+      m.defWait-=tdt;
       if(m.defWait<=0){ m.defActive=m.guardWin; SFX.alert(); }
     }
   }else if(m.phase==='timing'){
-    m.val-=2.15*dt;
+    m.val-=2.15*tdt;
     if(m.val<=-1.35){ m.grade='MISS'; mgFinish(); }
   }
 }
@@ -2629,7 +2650,7 @@ function mgInitKind(m){
 function mgDrawCaptcha(ctx,w,h,m){
   /* 고정 y 레이아웃 — 캔버스 높이가 작아도 배너·안내·그리드·카운터가 겹치지 않는다 */
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.capT/(m.capT0||7),m.capT<3?'#ff5f5f':'#5ad1ff');
+  mgTimerBar(ctx,w,m,m.capT/(m.capT0||7),m.capT<3?'#ff5f5f':'#5ad1ff',m.capT);
   mgSceneBanner(ctx,w,m,108);
   var top=m.scene?152:134;
   ctx.textAlign='center';
@@ -2665,7 +2686,7 @@ function mgDrawCaptcha(ctx,w,h,m){
 
 function mgDrawClerk(ctx,w,h,m){
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.clT/(m.clT0||9),m.clT<2?'#ff5f5f':'#5ad1ff');
+  mgTimerBar(ctx,w,m,m.clT/(m.clT0||9),m.clT<2?'#ff5f5f':'#5ad1ff',m.clT);
   mgSceneBanner(ctx,w,m,108);
   var watch=m.clWatch;
   ctx.textAlign='center';
@@ -2693,7 +2714,7 @@ function mgDrawClerk(ctx,w,h,m){
 
 function mgDrawSize(ctx,w,h,m){
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.szT/(m.szT0||10),m.szT<3?'#ff5f5f':'#5ad1ff');
+  mgTimerBar(ctx,w,m,m.szT/(m.szT0||10),m.szT<3?'#ff5f5f':'#5ad1ff',m.szT);
   mgSceneBanner(ctx,w,m,108);
   ctx.textAlign='center';
   ctx.fillStyle='#8b95a9'; ctx.font='800 12px '+SANS_FONT;
@@ -2773,10 +2794,8 @@ function mgHeader(ctx,w,m,title,sub){
 function mgDrawQueue(ctx,w,h,m){
   var it=m.it;
   mgHeader(ctx,w,m,BRANDS[it.brand].store+' · '+m.d.time+' 오픈',it.name);
-  // 타이머
-  var tw=w-40;
-  ctx.fillStyle='#1b2333'; roundRect(ctx,20,70,tw,6,3); ctx.fill();
-  ctx.fillStyle=m.time<3?'#ff5f5f':'#5ad1ff'; roundRect(ctx,20,70,tw*clamp(m.time/14,0,1),6,3); ctx.fill();
+  // 타이머 (남은 초 병기 · 0초 끝선)
+  mgTimerBar(ctx,w,m,m.time/14,m.time<3?'#ff5f5f':'#5ad1ff',m.time);
   // 진행도
   ctx.textAlign='right'; ctx.fillStyle='#c6ff3d'; ctx.font='900 13px -apple-system,system-ui,sans-serif';
   ctx.fillText('줄서기 '+m.hits+' / '+m.need,w-20,54);
@@ -2834,6 +2853,10 @@ function mgDrawGuard(ctx,w,h,m){
   }
   ctx.fillStyle='#6d788e'; ctx.font='800 13px -apple-system,system-ui,sans-serif';
   ctx.fillText('막은 횟수 '+m.defOk+' / '+m.defTotal,w/2,h*0.80);
+  ctx.fillStyle=active?'#8b95a9':'#ff9b9b'; ctx.font='900 12.5px -apple-system,system-ui,sans-serif';
+  ctx.fillText('경계 중엔 탭 금지 · 뜨면 바로 탭!',w/2,h*0.86);
+  ctx.fillStyle='#6d788e'; ctx.font='800 10.5px -apple-system,system-ui,sans-serif';
+  ctx.fillText('경계 중 헛탭은 빈틈 — 그대로 새치기 당합니다',w/2,h*0.90);
 }
 
 function mgDrawTiming(ctx,w,h,m){
@@ -2864,13 +2887,26 @@ function mgSceneBanner(ctx,w,m,y){
   ctx.fillStyle='#7d8798'; ctx.font='700 10px -apple-system,system-ui,sans-serif';
   ctx.fillText(m.scene.d.length>36?m.scene.d.slice(0,36)+'…':m.scene.d,w/2,y+15);
 }
-function mgTimerBar(ctx,w,m,ratio,col){
-  ctx.fillStyle='#1b2333'; roundRect(ctx,20,70,w-40,6,3); ctx.fill();
-  ctx.fillStyle=col||'#5ad1ff'; roundRect(ctx,20,70,(w-40)*clamp(ratio,0,1),6,3); ctx.fill();
+function mgTimerBar(ctx,w,m,ratio,col,secs){
+  /* 남은 시간 바 — 트랙을 또렷하게 하고 0% 끝점을 표시, 남은 초를 숫자로 병기한다 */
+  var x=20,y=70,bw=Math.max(40,w-72),bh=8,r=clamp(ratio,0,1);
+  ctx.fillStyle='#273247'; roundRect(ctx,x,y,bw,bh,4); ctx.fill();
+  ctx.strokeStyle='#41506b'; ctx.lineWidth=1; roundRect(ctx,x+0.5,y+0.5,bw-1,bh-1,4); ctx.stroke();
+  ctx.fillStyle='#5a6b88'; ctx.fillRect(x+bw-1,y-2,2,bh+4);          /* 0초 끝선 */
+  var fw=bw*r;
+  if(fw>0.5){ ctx.fillStyle=col||'#5ad1ff'; roundRect(ctx,x,y,Math.max(2,fw),bh,4); ctx.fill(); }
+  if(secs!==undefined&&secs!==null){
+    ctx.save();
+    ctx.textAlign='right'; ctx.textBaseline='middle';
+    ctx.font='900 13px '+SANS_FONT;
+    ctx.fillStyle=r>0?(col||'#eef2f9'):'#ff5f5f';
+    ctx.fillText(Math.max(0,secs).toFixed(1)+'s',w-20,y+bh/2);
+    ctx.restore();
+  }
 }
 function mgDrawRush(ctx,w,h,m){
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.rushT/3.6,m.rushT<1?'#ff5f5f':'#5ad1ff');
+  mgTimerBar(ctx,w,m,m.rushT/3.6,m.rushT<1?'#ff5f5f':'#5ad1ff',m.rushT);
   mgSceneBanner(ctx,w,m,108);
   ctx.textAlign='center';
   ctx.fillStyle='#eef2f9'; ctx.font='900 26px -apple-system,system-ui,sans-serif';
@@ -2887,7 +2923,7 @@ function mgDrawRush(ctx,w,h,m){
 }
 function mgDrawOrder(ctx,w,h,m){
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.ordT/(m.ordT0||3.6),m.ordT<1.2?'#ff5f5f':'#5ad1ff');
+  mgTimerBar(ctx,w,m,m.ordT/(m.ordT0||3.6),m.ordT<1.2?'#ff5f5f':'#5ad1ff',m.ordT);
   mgSceneBanner(ctx,w,m,108);
   var top=m.scene?152:134;
   ctx.textAlign='center'; ctx.fillStyle='#8b95a9'; ctx.font='800 11.5px '+SANS_FONT;
@@ -2913,7 +2949,7 @@ function mgDrawOrder(ctx,w,h,m){
 }
 function mgDrawRestock(ctx,w,h,m){
   mgHeader(ctx,w,m,MGLABEL[m.kind],m.it.name);
-  mgTimerBar(ctx,w,m,m.rsT/6.5,m.rsT<1.5?'#ff5f5f':'#5ad1ff');
+  mgTimerBar(ctx,w,m,m.rsT/6.5,m.rsT<1.5?'#ff5f5f':'#5ad1ff',m.rsT);
   mgSceneBanner(ctx,w,m,108);
   ctx.textAlign='center';
   ctx.fillStyle=m.rsOn?'#c6ff3d':'#8b95a9'; ctx.font='900 20px -apple-system,system-ui,sans-serif';
@@ -3105,6 +3141,7 @@ function mgTap(cx,cy){
       m.ordWrong++; m.ordT=Math.max(0,m.ordT-0.7);
       m.flash=1; m.flashCol='#ff5f5f'; m.shake=1; SFX.miss();
       m.msg='순서 틀림 — 시간 -0.7초'; m.msgT=0.9;
+      if(m.ordT<=0){ m.ordT=0; mgFinish(); }
     }
     return;
   }
@@ -3120,6 +3157,7 @@ function mgTap(cx,cy){
       m.capWrong++; m.capT=Math.max(0,m.capT-(m.capPen||1.2));
       m.flash=1; m.flashCol='#ff5f5f'; m.shake=1; SFX.miss();
       m.msg='다른 아이콘 — 시간 -'+(m.capPen||1.2).toFixed(1)+'초'; m.msgT=0.9;
+      if(m.capT<=0){ m.capT=0; mgFinish(); }
     }
     return;
   }
@@ -3148,6 +3186,7 @@ function mgTap(cx,cy){
       m.szWrong++; m.szT=Math.max(0,m.szT-1.2);
       m.flash=1; m.flashCol='#ff5f5f'; m.shake=1; SFX.miss();
       m.msg='사이즈 틀림 — 시간 감소'; m.msgT=0.9;
+      if(m.szT<=0){ m.szT=0; mgFinish(); }
     }
     return;
   }
@@ -3161,6 +3200,7 @@ function mgTap(cx,cy){
       m.rsDelay=0.6; m.rsT=Math.max(0,m.rsT-0.4);
       m.flash=1; m.flashCol='#ff5f5f'; m.shake=1; SFX.miss();
       m.msg='헛탭 — 네트워크 지연'; m.msgT=0.9;
+      if(m.rsT<=0){ m.rsT=0; mgFinish(); }
     }
     return;
   }
@@ -3182,6 +3222,7 @@ function mgTap(cx,cy){
       m.time=Math.max(0,m.time-0.7);
       SFX.miss();
       m.msg='빗나감 — 줄이 밀립니다'; m.msgT=0.9;
+      if(m.time<=0){ m.time=0; mgFinish(); }
     }
   }else if(m.phase==='guard'){
     if(m.defActive>0){
@@ -3190,7 +3231,11 @@ function mgTap(cx,cy){
       m.msg='막았다!'; m.msgT=1.0; SFX.hit();
       if(m.defIdx>=m.defTotal) mgToTiming(); else m.defWait=ri(700,1500)/1000;
     }else{
-      SFX.tap();
+      /* 경계 중 헛탭 — 빈틈을 타 새치기 당한다(연타 방지) */
+      m.defIdx++;
+      m.flash=1; m.flashCol='#ff5f5f'; m.shake=1; SFX.miss();
+      m.msg='앗! 헛손질 — 빈틈을 타 새치기 당함!'; m.msgT=1.2;
+      if(m.defIdx>=m.defTotal) mgToTiming(); else m.defWait=ri(700,1500)/1000;
     }
   }else if(m.phase==='timing'){
     var v=m.val, a=Math.abs(v);
@@ -3269,8 +3314,8 @@ function showHelp(){
     '3) 실패하면 시세+6% 리셀가로 되살 수 있습니다.<br>'+
     '4) 보관함에서 시세를 보고 팔거나 홀딩하세요. 뉴스는 <b>내일 시세</b>에 반영됩니다.<br>'+
     '5) 보관함에서 팔 때 <b>판매 채널</b>을 고릅니다 — ⚡ <b>KREAM 검수 판매</b>(시세 100% · 수수료 5% · 검수 페널티·반송) 또는 🛍️ <b>중고나라 판매</b>(수수료 0% · 시세 92~98% 정산 · 사기 위험 25~30%).<br>'+
-    '· KREAM은 박스 상태·장마·기본 장착템에 따라 검수 페널티(기본 15% 확률, 최대 15% 차감)나 반송이 붙습니다. 판매 후 3%(명품·함정템·PX는 12%) 확률로 분쟁·가품 신고가 접수돼 다음 날 <b>🚨 더치트(TheCheat) 등재</b> — 합의금(판매가 30% + 위자료 50,000원, 적자 허용)과 하루 KREAM·중고나라 거래 정지가 붙습니다.<br>'+
-    '· 중고나라 판매는 수수료가 없지만 25%(명품·30만원 이상은 30%) 확률로 사기를 당해 <b>물건과 판매 대금을 모두</b> 잃습니다.<br>'+
+    '· KREAM은 박스 상태·장마·기본 장착템에 따라 검수 페널티(기본 15% 확률, 최대 15% 차감)나 반송이 붙습니다. 판매 후 5%(명품·함정템·PX·토끼홈 직구는 12%) 확률로 분쟁·가품 신고가 접수돼 다음 날 <b>🚨 더치트(TheCheat) 등재</b> — 합의금(판매가 30% + 위자료 50,000원, 적자 허용)과 함께 <b>등재일과 다음 날, 이틀간</b> KREAM·중고나라 거래가 정지됩니다.<br>'+
+    '· 중고나라 판매는 수수료가 없지만 25%(명품·30만원 이상은 30%) 확률로 사기를 당해 <b>물건과 판매 대금을 모두</b> 잃습니다. 판매에 성공해도 <b>10%(명품·함정템·PX·토끼홈 직구는 24%)</b> 확률로 허위 신고·분쟁이 접수돼 다음 날 <b>🚨 더치트 등재</b> — 합의금과 이틀 거래 정지가 붙습니다.<br>'+
     '6) 하루 마감을 누르면 <b>라이벌 2명</b>의 하루가 각각 공개됩니다. 14일 뒤 총자산(현금+재고 평가)으로 <b>1~3위</b>를 가리고, 상단 HUD와 리포트에 내 순위·1위와의 격차가 표시됩니다.<br><br>'+
 '<b>일당</b><br>· 하루 한 번, 체력을 써서 현금을 법니다. 윤게이 → 쿠팡 물류센터(13만원/체력35) · 공사장 신호수(9.5만원/체력22), 지찬수 → 여수 공장 특근(16만원/체력40) · 컴퓨터 지도 표시 노가다(11만원/체력25), 큐팀장 → 압구정 돈까스집 튀김 알바(10.5만원/체력23).<br>· 둘 다 가능한 공통 고수익: <b>🧊 쿠팡 냉동창고</b>(26만원/체력65) — 35% 확률로 부상(동상·허리)으로 체력 0 · 치료비 3만원 · 당일 오픈런 불가.<br><br>'+
     '<b>체력 회복 · 과식 주의</b><br>· 메뉴는 <b>날마다 바뀝니다</b> — 윤게이 🍲 빽쿡 시리즈(제주돼지 부대찌개 · 빽햄 감자 짜글이 · 매콤 콩나물 불고기 · 애호박 고추장찌개 · 새마을식당 한돈 열탄불고기, 체력 +35), 지찬수 🍗 개구리 특식(갈릭 페퍼 다리 튀김 · 마라 볶음 · 버터 갈릭 구이 · 데리야끼 꼬치 · 크리스피 가라아게, 체력 +30), 큐팀장 🍱 회복 메뉴(여직원 추천 연어 포케볼 · 마라탕+꿔바로우 · 아이스 아메리카노+크로플 · 애들 재우고 야식 치킨 · 압구정 수제 안심카츠 정식, 체력 +32).<br>'+
@@ -3287,11 +3332,11 @@ function showHelp(){
     '<b>3인 경쟁</b><br>· 타이틀에서 윤게이 · 지찬수 · 큐팀장 중 1명을 고르면 나머지 2명이 각자 자금·재고로 움직이는 AI 라이벌이 됩니다.<br>· 상단 HUD에 1~3위 순위와 1위와의 격차, 하루 마감 리포트에 두 라이벌의 활동이 각각 표시됩니다.<br><br>'+
     '<b>전용 라인</b><br>· 윤게이(윤종진) → 아디다스 이지 · 폴스미스 멀티 스트라이프 남방 (다른 캐릭터 구매 불가)<br>· 지찬수 → 조던 1 로얄토 250 · 555088-041, G-SHOCK MR-G 프로그맨 MRG-BF1000EB-1ADR 13,995,000원<br>· 큐팀장 → 나이키 ACG 라인(마운틴 플라이 2 로우 · 스미스 서밋 카고 팬츠 · 스톰핏 ADV 마운틴 재킷)과 에어 모어 업템포 96 검흰 (다른 캐릭터 구매 불가)<br><br>'+
     '<b>남대문 PX · 리바이스</b><br>· 리바이스는 남대문 PX 발매 — 택·가품 검수 리스크로 KREAM 검수 페널티 확률 +20%p<br><br>'+
-    '<b>🎮 오픈런 미니게임 (7종)</b><br>· 드랍마다 7종 중 하나가 출제됩니다 — ① 줄서기 타이밍(초록 존) ② 셔터 오픈 광클(3.6초 연타) ③ 번호표 순서(1→2→…→6 · 3.6초 · 텐트 대기 시 5개·4.6초) ④ 재입고 캐치(초록 불빛) ⑤ 🤖 봇 방지 캡차(4×4 16칸에서 같은 아이콘 4개 · 7초 · 헛탭 -1.2초, 텐트 대기 시 5개·9초) ⑥ 👀 점원 눈치 보기(✅ 지금 전진일 때만 연타, 🚨 감시 중 탭은 뒤로 밀림) ⑦ 📏 목표 사이즈 스나이핑(제시 사이즈를 3회 연속 정확히).<br>· 미니게임 동안 BGM은 긴박한 <b>rush</b> 모드로 바뀌고, 끝나면 평소 음악으로 돌아옵니다.<br>· 성공하면 정가 구매, 실패하면 시세+6% 리세일가 매입 선택.<br><br>'+
+    '<b>🎮 오픈런 미니게임 (7종)</b><br>· 드랍마다 7종 중 하나가 출제됩니다 — ① 줄서기 타이밍(초록 존) ② 셔터 오픈 광클(3.6초 연타) ③ 번호표 순서(1→2→…→6 · 3.6초 · 텐트 대기 시 5개·4.6초) ④ 재입고 캐치(초록 불빛) ⑤ 🤖 봇 방지 캡차(4×4 16칸에서 같은 아이콘 4개 · 7초 · 헛탭 -1.2초, 텐트 대기 시 5개·9초) ⑥ 👀 점원 눈치 보기(✅ 지금 전진일 때만 연타, 🚨 감시 중 탭은 뒤로 밀림) ⑦ 📏 목표 사이즈 스나이핑(제시 사이즈를 3회 연속 정확히).<br>· 각 미니게임 상단 바에 <b>남은 시간(초)</b>이 숫자로 표시되고 실제 시간과 같이 줄어듭니다. 오답·헛탭으로 시간이 0이 되면 즉시 종료됩니다.<br>· ① 줄서기의 <b>새치기 방어</b>는 새치기꾼이 뜨기 전(<b>경계 중</b>)에 탭하면 헛손질로 <b>새치기 당한 것으로 처리</b>(방어 실패)되고 바로 다음 새치기꾼이 나옵니다 — 경계 중엔 탭하지 말고 뜨는 순간에만 탭하세요.<br>· 미니게임 동안 BGM은 긴박한 <b>rush</b> 모드로 바뀌고, 끝나면 평소 음악으로 돌아옵니다.<br>· 성공하면 정가 구매, 실패하면 시세+6% 리세일가 매입 선택.<br><br>'+
     '<b>현장 돌발 상황</b><br>· 매번 다릅니다 — 한파(체력 +4) · 폭우(체력 +3) · 리셀러 단속(커트라인 +6) · 선착순→번호표 변경(미니게임 변경) · 앞사람 이탈(커트라인 -8).<br>'+
     '· <b>캐릭터 전용 강제 이탈(9%)</b> — 윤게이는 줄을 서다 <b>🚕 여자친구 긴급 호출</b>로 택시를 타고 떠나며 택시비 15,000원이 나가고, 지찬수는 <b>🐚 "북"의 미역국집 전복 씻기 호출</b>로, 큐팀장은 <b>👧👦👶 애들 셋이 동시에 부르는 긴급 호출</b>로 급히 떠납니다. 모두 그 드랍은 실패로 끝나고 오늘 다시 도전할 수 없습니다.<br><br>'+
     '<b>🏕️ 전날 밤 텐트 대기</b><br>· 40만원 이상 또는 경쟁 3단계 드랍은 전날 밤 텐트를 칠 수 있습니다 — 체력 -20 · 캠프팅 비용 20,000원을 더 쓰는 대신 커트라인 -18, 존 확대, 목표 횟수 완화로 거의 확정 선점.<br>· 상점에서 <b>⛺ 스노우피크 어메니티돔 S(SDE-002RH, 350,000원)</b>를 사면 시즌 내내 텐트 대기 체력 소모가 <b>-5(20 → 15)</b>로 줄어듭니다.<br>· 밤샘 중 경비원 퇴거 경고 · 비 새는 텐트 · 옆 텐트 시벼 같은 돌발 상황이 생길 수 있습니다.<br><br>'+
-    '<b>🐇 토끼홈 미국 직구</b><br>· 상점 탭에서 폴로 랠프로렌 · 타미힐피거나 국내 정가 45~65% 직구 특가로 구매 — 체력·교통비 없이 온라인.<br>· 30% 확률로 배대지 먹튀(결제금 전액 손실), 정상 발송돼도 40% 확률로 통관 관세·부가세(구매가의 20~30%)가 붙습니다.<br><br>'+
+    '<b>🐇 토끼홈 미국 직구</b><br>· 상점 탭에서 폴로 랠프로렌 · 타미힐피거나 국내 정가 45~65% 직구 특가로 구매 — 체력·교통비 없이 온라인.<br>· 30% 확률로 배대지 먹튀(결제금 전액 손실), 정상 발송돼도 40% 확률로 통관 관세·부가세(구매가의 20~30%)가 붙습니다.<br>· 직구 상품은 가품 의심 — 보관함에서 <b>🐇 직구</b>로 표시되고, KREAM 재판매 시 검수 페널티 확률 <b>+15%p</b> · 반송 <b>+3%p</b> · 더치트 신고 <b>12%</b>가 추가로 붙습니다(중고나라 판매는 해당 없음).<br><br>'+
     '<b>🔥 대량구매 찬스 (캐릭터 전용)</b><br>· 하루 <b>25%</b> 확률로 뜨고 그날 안에만 도전 가능 — 윤게이는 이지 부스트(350·700·슬라이드), 지찬수는 에어 폼포짓(로열·갤럭시), 큐팀장은 <b>에어 모어 업템포 96 검흰</b>을 3~5켤레 묶음으로 정가 대비 95~103% 단가에 일괄 매입.<br>'+
     '· 버튼을 누르면 바로 결제되지 않고 <b>오픈런 미니게임(7종 중 랜덤)</b>이 열립니다. <b>성공해야만</b> 묶음 금액이 차감되고 수량이 보관함에 들어오며, 실패하면 결제 없이 그날 찬스가 끝납니다(자금 부족은 진입 전에 안내). 체력 소모 없음.<br><br>'+
     '<b>🛒 상점</b><br>· 🎫 오픈런 패스권 25,000원(줄서기 스킵) · 📦 박스 케어 킷 50,000원(검수 페널티 -8%p · 페널티율 -3%p) · ⛺ 스노우피크 어메니티돔 S 350,000원(텐트런 체력 -5, 영구) · 🍲 회복 메뉴(그날 섭취 횟수 배수 가격 3만·6만·9만, 하루 3회).<br><br>'+
