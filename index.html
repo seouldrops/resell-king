@@ -1466,6 +1466,12 @@ function normSave(o){
   /* 사라진 아이템 id가 남은 재고는 걸러 낸다 (렌더 예외 방지) */
   out.inv=out.inv.filter(function(l){return l&&CAT[l.itemId];});
   out.drops=out.drops.filter(function(d){return d&&CAT[d.itemId];});
+  /* 구버전 드랍 시각(06:00·20:30 등)은 새 영업시간(08:00~18:30)으로 보정 */
+  out.drops.forEach(function(d){
+    if(d.time&&(d.time<'08:00'||d.time>'18:30')){
+      var dm=timeToMin(d.time); d.time=clockStr(Math.min(1110,Math.max(480,dm)));
+    }
+  });
   out.lux=out.lux.filter(function(l){return l&&CAT[l.itemId];});
   var c=(typeof o.char==='string')?CHARS[o.char]:o.char;
   if(!c||!c.key||!CHARS[c.key]) return null;
