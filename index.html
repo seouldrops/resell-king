@@ -1119,16 +1119,33 @@ function invValue(inv,charObj){
   }
   return t;
 }
-var LOAN_RATE=0.10*2, LOAN_TERM=2;   /* 1일 10% × 2일 = 총 20% */
-function loanDebt(){var t=0; var L=S.loans||[]; for(var i=0;i<L.length;i++) t+=L[i].repay; return t;}
+var LOAN_DAY_RATE=0.10, LOAN_TERM=2, LOAN_RATE=0.20;   /* 1일 10% · 2일 만기 총 20% */
+/* 지금 상환할 때의 금액: 당일·1일 경과는 1일치(10%), 만기(2일)는 2일치(20%) */
+function loanRepayNow(L){
+  var due=L.due||(S.day+LOAN_TERM);
+  var days=(S.day>=due)?2:1;
+  return Math.round(L.principal*(1+LOAN_DAY_RATE*days));
+}
+function loanDebt(){var t=0; var L=S.loans||[]; for(var i=0;i<L.length;i++) t+=loanRepayNow(L[i]); return t;}
 function takeLoan(amount){
   if(!amount||amount<=0) return;
   if(!S.loans) S.loans=[];
   if(S.loans.length>=2){ toast('카드론은 동시에 2건까지만 가능합니다.'); return; }
   S.cash+=amount;
-  S.loans.push({id:uid(),principal:amount,repay:Math.round(amount*(1+LOAN_RATE)),due:S.day+LOAN_TERM});
+  S.loans.push({id:uid(),principal:amount,repay:Math.round(amount*(1+LOAN_RATE)),day:S.day,due:S.day+LOAN_TERM});
   SFX.coin();
-  toast('💳 카드론 '+fmt(amount)+'원 실행 — '+LOAN_TERM+'일 뒤 '+fmt(Math.round(amount*(1+LOAN_RATE)))+'원 상환','ok');
+  toast('💳 카드론 '+fmt(amount)+'원 실행 — 지금 갚으면 +10%, '+LOAN_TERM+'일 만기엔 +20%','ok');
+  render();
+}
+function repayLoanNow(id){
+  var L=(S.loans||[]).filter(function(x){return x.id===id;})[0];
+  if(!L) return;
+  var amt=loanRepayNow(L);
+  if(S.cash<amt){ toast('현금이 부족합니다 — 지금 상환액 '+fmt(amt)+'원','bad'); return; }
+  S.cash-=amt;
+  S.loans=S.loans.filter(function(x){return x.id!==id;});
+  SFX.coin();
+  toast('💳 카드론 즉시 상환 -'+fmt(amt)+'원 (원금 '+fmt(L.principal)+' · 이자 '+fmt(amt-L.principal)+'원)','ok');
   render();
 }
 function myTotal(){return S.cash+invValue(S.inv,S.char)-loanDebt();}
@@ -1404,9 +1421,12 @@ function renderHome(){
   var LNs=S.loans||[];
   if(LNs.length){
     for(var Lk=0;Lk<LNs.length;Lk++){
-      var LN=LNs[Lk];
-      html+='<div class="line" style="font-size:11px">원금 <b>'+fmt(LN.principal)+'원</b> → 상환 <b style="color:#ff9b9b">'+fmt(LN.repay)+'원</b> · <b style="color:#ffcf4a">D-'+Math.max(0,LN.due-S.day)+'</b> (DAY '+LN.due+')</div>';
+      var LN=LNs[Lk], nowRep=loanRepayNow(LN), canRep=S.cash>=nowRep;
+      html+='<div style="border-top:1px solid #1d2636;padding:6px 0;'+(Lk===0?'border-top:0;padding-top:0':'')+'">'+
+        '<div class="line" style="font-size:11px">원금 <b>'+fmt(LN.principal)+'원</b> → 지금 상환 <b style="color:#ff9b9b">'+fmt(nowRep)+'원</b> · <b style="color:#ffcf4a">D-'+Math.max(0,(LN.due||0)-S.day)+'</b> (DAY '+LN.due+')</div>'+
+        '<div class="act" style="margin-top:5px"><button class="btn sm '+(canRep?'gold':'ghost')+'" data-act="repayloan" data-id="'+LN.id+'" '+(canRep?'':'disabled')+'>'+(canRep?'즉시 상환 '+fmt(nowRep):'현금 부족')+'</button></div></div>';
     }
+    html+='<div class="muted" style="font-size:9.5px;margin-top:6px;line-height:1.45">지금(당일·1일 경과) 상환은 원금의 +10%, 2일 만기 자동 상환은 +20%입니다.</div>';
   }else{
     html+='<div class="line muted" style="font-size:11px">대출 없음 · 급하면 지금 땡겨 쓸 수 있습니다 (총자산에서 원리금 차감)</div>';
   }
@@ -1813,6 +1833,12 @@ function toast(msg,kind){
 }
 
 document.addEventListener('click',function(e){
+  /* 모달 바깥(어두운 배경)을 탭하면 닫기 — 필수 진행 모달은 제외 */
+  var mb=e.target&&e.target.classList&&e.target.classList.contains('mbg')?e.target:null;
+  if(mb){
+    var ml=$('#modal-layer');
+    if(ml&&ml.dataset.noclose!=='1'){ closeModal(); return; }
+  }
   var el=e.target.closest?e.target.closest('[data-act]'):null;
   if(!el) return;
   var act=el.dataset.act;
@@ -1837,6 +1863,7 @@ document.addEventListener('click',function(e){
   else if(act==='freezer'){ doFreezer(); }
   else if(act==='bulkbuy'){ openBulkMini(); }
   else if(act==='loan'){ takeLoan(Number(el.dataset.amt)); }
+  else if(act==='repayloan'){ repayLoanNow(el.dataset.id); }
   else if(act==='buy-pass'){ buyPass(); }
   else if(act==='buy-care'){ buyCare(); }
   else if(act==='snowpeak'){ buySnowpeak(); }
@@ -2149,10 +2176,11 @@ function buyCare(){
 }
 
 /* ---------------- 모달 ---------------- */
-function modal(html,cls){
+function modal(html,cls,noBackdrop){
   var l=$('#modal-layer');
   l.innerHTML='<div class="mbg"><div class="mbox'+(cls?' '+cls:'')+'">'+html+'</div></div>';
   l.classList.add('on');
+  l.dataset.noclose=noBackdrop?'1':'';   /* 필수 진행 모달은 배경 탭으로 닫히지 않게 */
 }
 function closeModal(){$('#modal-layer').classList.remove('on');$('#modal-layer').innerHTML='';}
 
@@ -2252,7 +2280,7 @@ function showRivalReport(reps){
   h+='</div>';
   h+='<div class="mbig"><span>'+(rk===0?'현재 1위 리드':'1위와 격차')+'</span><b style="color:'+(rk===0?'#c6ff3d':'#ffb46b')+'">'+(rk===0?'+'+fmt(me-stn[1].total):'-'+fmt(stn[0].total-me))+'원</b></div>';
   h+='<button class="btn primary" style="width:100%;margin-top:12px;min-height:50px" data-act="donext">'+(S.day>=14?'최종 정산 보기':'다음 날 시작 →')+'</button>';
-  modal(h);
+  modal(h,null,true);
 }
 
 function nextDay(){
@@ -2264,8 +2292,9 @@ function nextDay(){
     for(var li=0;li<S.loans.length;li++){
       var L=S.loans[li];
       if(S.day>=L.due){
-        S.cash-=L.repay;
-        toast('💳 카드론 만기 상환 -'+fmt(L.repay)+'원'+(S.cash<0?' (잔액 부족 · 적자)':''),'bad');
+        var dueRep=L.repay||Math.round(L.principal*(1+LOAN_RATE));
+        S.cash-=dueRep;
+        toast('💳 카드론 만기 상환 -'+fmt(dueRep)+'원'+(S.cash<0?' (잔액 부족 · 적자)':''),'bad');
       }else keep.push(L);
     }
     S.loans=keep;
@@ -2303,7 +2332,7 @@ function nextDay(){
   var evHtml=(cheatHtml||'')+(wifeHtml||'');
   if(evHtml){
     SFX.lose();
-    modal(evHtml+'<button class="btn primary" style="width:100%;margin-top:12px" data-act="closemodal">확인</button>');
+    modal(evHtml+'<button class="btn primary" style="width:100%;margin-top:12px" data-act="closemodal">확인</button>',null,true);
   }else{
     toast('DAY '+S.day+' 시작 — 체력 +40, 새 드랍 '+S.drops.length+'건');
   }
@@ -3266,7 +3295,7 @@ function showHelp(){
     '<b>🔥 대량구매 찬스 (캐릭터 전용)</b><br>· 하루 <b>25%</b> 확률로 뜨고 그날 안에만 도전 가능 — 윤게이는 이지 부스트(350·700·슬라이드), 지찬수는 에어 폼포짓(로열·갤럭시), 큐팀장은 <b>에어 모어 업템포 96 검흰</b>을 3~5켤레 묶음으로 정가 대비 95~103% 단가에 일괄 매입.<br>'+
     '· 버튼을 누르면 바로 결제되지 않고 <b>오픈런 미니게임(7종 중 랜덤)</b>이 열립니다. <b>성공해야만</b> 묶음 금액이 차감되고 수량이 보관함에 들어오며, 실패하면 결제 없이 그날 찬스가 끝납니다(자금 부족은 진입 전에 안내). 체력 소모 없음.<br><br>'+
     '<b>🛒 상점</b><br>· 🎫 오픈런 패스권 25,000원(줄서기 스킵) · 📦 박스 케어 킷 50,000원(검수 페널티 -8%p · 페널티율 -3%p) · ⛺ 스노우피크 어메니티돔 S 350,000원(텐트런 체력 -5, 영구) · 🍲 회복 메뉴(그날 섭취 횟수 배수 가격 3만·6만·9만, 하루 3회).<br><br>'+
-    '<b>💳 카드론</b><br>· 홈 자금 카드에서 50만·100만·200만원을 빌릴 수 있습니다 (동시 2건까지). 이자율 <b>1일 10%</b>로 2일 만기(총 20%) — 100만원을 빌리면 2일 뒤 원금 100만원 + 이자 20만원 = 120만원이 자동 상환됩니다.<br>· 만기일에 현금이 모자라면 잔액이 마이너스(적자)가 됩니다. 총자산에서는 미상환 원리금을 부채로 빼기 때문에 마지막 날 카드론으로 1등하는 꼼수는 통하지 않습니다.<br><br>'+
+    '<b>💳 카드론</b><br>· 홈 자금 카드에서 50만·100만·200만원을 빌릴 수 있습니다 (동시 2건까지). 이자율 <b>1일 10%</b>로 2일 만기(총 20%) — 100만원을 빌리면 2일 뒤 원금 100만원 + 이자 20만원 = 120만원이 자동 상환됩니다.<br>· <b>조기 상환</b>: 홈 카드론 카드의 <b>즉시 상환</b> 버튼으로 언제든 갚을 수 있습니다. 당일이든 1일이 지났든 <b>1일치 이자 10%</b>(100만원 → 110만원)만 내고, 2일 만기까지 두면 20%가 적용됩니다.<br>· 만기일에 현금이 모자라면 잔액이 마이너스(적자)가 됩니다. 총자산에서는 미상환 원리금을 부채로 빼기 때문에 마지막 날 카드론으로 1등하는 꼼수는 통하지 않습니다.<br><br>'+
     '<b>중고나라 급매</b><br>· 구찌·프라다·루이비통·샤넬·에르메스·디올·발렌시아가·보테가베네타·롤렉스·까르띠에·버버리·고야드·톰브라운·몽클레어 14개 브랜드, 26종(가방·지갑·시계·스니커즈·아우터)의 급매가 하루 <b>6~8건</b> 무작위로 올라옵니다. 시세 대비 30~45% 싸지만(시세의 55~70%) <b>사기 위험 55~65%</b> — 걸리면 결제금액 전액 손실, 성공하면 큰 차익.<br>· 명품은 크림 검수에서 가품 의심 페널티(+12%p)를 받습니다.'+
     '</div><button class="btn primary" style="width:100%;margin-top:14px" data-act="closemodal">닫기</button>');
 }
