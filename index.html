@@ -1222,6 +1222,7 @@ function startGame(key){
   S.stamina=100; S.passes=0; S.inv=[]; S.rivalInv=[]; S.logs=[]; S.trades=[]; S.buys=0; S.ownedVeh=[];
   S.runStats={runs:0,ok:0}; S.careKits=0; S.deck=buildDeck(); S.deckIdx=0; S.vehicle='walk'; S.jobUsed=false;
   S.mealToday=0; S.mealTotal=0; S.mealSick=false; S.freezerUsed=false; S.injured=false; S.job2Used=false; S.bulk=null; S.loans=[];
+  S.snowpeak=false; S.cheats=[]; S.cheatBlockDay=0;
   initMarket(); genForecast(); genDrops();
   S.tab='home';
   save();
