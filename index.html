@@ -221,6 +221,7 @@ iframe{display:none}
 .mbox{width:100%;max-height:82%;overflow-y:auto;background:linear-gradient(180deg,#161e2c,#0e131c);
   border-radius:22px 22px 0 0;border-top:1px solid #2a3549;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
 .mbox h2{margin:0 0 4px;font-size:19px;font-weight:900;letter-spacing:-.6px}
+.mbox.veh{max-height:90%}
 .mbox .sub{font-size:11px;color:var(--mut);margin-bottom:12px}
 .rrow{display:flex;gap:8px;font-size:11.5px;line-height:1.45;padding:7px 0;border-top:1px solid #1d2636;color:#c8d1e2}
 .rrow .ic{flex:0 0 auto;font-size:12px}
@@ -1320,9 +1321,9 @@ function buyCare(){
 }
 
 /* ---------------- 모달 ---------------- */
-function modal(html){
+function modal(html,cls){
   var l=$('#modal-layer');
-  l.innerHTML='<div class="mbg"><div class="mbox">'+html+'</div></div>';
+  l.innerHTML='<div class="mbg"><div class="mbox'+(cls?' '+cls:'')+'">'+html+'</div></div>';
   l.classList.add('on');
 }
 function closeModal(){$('#modal-layer').classList.remove('on');$('#modal-layer').innerHTML='';}
@@ -1846,7 +1847,7 @@ function openVehModal(){
       (on?'<div class="vchk">✓</div>':'')+'</div>';
   }
   h+='<button class="btn ghost" style="width:100%;margin-top:10px" data-act="closemodal">닫기</button>';
-  modal(h);
+  modal(h,'veh');
 }
 
 function showHelp(){
