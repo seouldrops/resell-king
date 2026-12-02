@@ -103,6 +103,8 @@ iframe{display:none}
 .hrow{display:flex;align-items:center;gap:8px}
 .daychip{font-size:11px;font-weight:800;color:#0a0e16;background:var(--lime);border-radius:8px;padding:5px 8px;white-space:nowrap}
 .daychip span{opacity:.55;font-weight:700}
+.clockchip{font-size:10.5px;font-weight:900;color:#cfe0ff;background:#141d2b;border:1px solid #2a3a52;border-radius:8px;padding:5px 7px;white-space:nowrap;letter-spacing:-.2px}
+.clockchip.late{color:#ff9b9b;border-color:rgba(255,95,95,.45);background:rgba(255,95,95,.10)}
 .chrow{display:flex;gap:8px;margin:10px 0 12px}
 .chbtn{flex:1;padding:10px 8px;border-radius:12px;background:#131b27;border:1px solid #263145;color:#cfd8e8;font-family:inherit;font-size:11.5px;font-weight:900;line-height:1.5}
 .chbtn i{font-style:normal;font-size:9.5px;font-weight:700;color:#7d8798}
@@ -344,6 +346,18 @@ iframe{display:none}
 .rabbit .riskbadge{margin-top:4px;font-size:8.5px;padding:2px 5px}
 .rabbit .act{margin-top:6px;display:flex;justify-content:flex-end}
 .rabbit .act .btn{flex:0 0 auto;min-height:30px;height:30px;font-size:10px;padding:0 10px;border-radius:8px}
+/* ---------- 이동 시각화 ---------- */
+#travel-layer{position:absolute;inset:0;z-index:46;display:none;background:radial-gradient(120% 80% at 50% 0%,#0f1a2c 0%,#06090f 75%)}
+#travel-layer.on{display:block}
+#travelCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tvhead{position:absolute;top:16px;left:16px;right:16px;text-align:center;pointer-events:none}
+.tvhead b{font-size:15px;font-weight:900;letter-spacing:-.3px}
+.tvhead span{display:block;font-size:10.5px;color:#8b95a9;margin-top:3px}
+.tvmsg{position:absolute;left:14px;right:14px;bottom:72px;text-align:center;font-size:12px;font-weight:800;
+  background:rgba(18,26,38,.94);border:1px solid #263145;border-radius:12px;padding:10px;line-height:1.4;word-break:keep-all}
+.tvmsg.delay{border-color:rgba(255,95,95,.5);color:#ffb3b3}
+.tvmsg.boost{border-color:rgba(198,255,61,.45);color:#d8ff8a}
+.tvskip{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:9.5px;color:#67718a}
 /* ---------- 세이브 백업 ---------- */
 .bkbox{width:100%;height:78px;background:#0d141f;border:1px solid #263145;border-radius:10px;color:#cfd8e8;
   font-family:ui-monospace,Menlo,monospace;font-size:9px;padding:8px;resize:none;word-break:break-all;line-height:1.4}
@@ -363,6 +377,7 @@ iframe{display:none}
     <header id="hdr">
       <div class="hrow">
         <div class="daychip">DAY <span id="hDay">1</span><span id="hMax">/14</span></div>
+        <div class="clockchip" id="hClock">⏰ 07:00</div>
         <span class="penchip" id="hPen" style="display:none">🚨 더치트 정지</span>
         <div class="stamwrap"><span>체력</span><div class="stbar"><i id="hStam"></i></div><span id="hStamTxt">100</span></div>
         <div class="hcash"><b id="hCash">0</b>원</div>
@@ -406,6 +421,13 @@ iframe{display:none}
 
   <div id="modal-layer"></div>
   <div id="toast"></div>
+  <!-- 오픈런 이동 시각화 -->
+  <div id="travel-layer">
+    <canvas id="travelCanvas"></canvas>
+    <div class="tvhead"><b id="tvTitle">이동 중</b><span id="tvSub"></span></div>
+    <div class="tvmsg" id="tvMsg">🚕 이동 중…</div>
+    <div class="tvskip">탭하면 바로 도착</div>
+  </div>
 </div>
 
 <script>
@@ -1221,7 +1243,13 @@ var FOOD_LINES={
      sickMsg:'애호박 고추장찌개를 밥 두 공기로 퍼먹었습니다. 고추장이 과해 속이 뒤집혔습니다.'},
     {name:'새마을식당 한돈 열탄불고기',short:'한돈 열탄불고기',
      desc:'고추장 양념 한돈 열탄불고기·파채 세트 · 체력 +35 회복',
-     sickMsg:'한돈 열탄불고기를 혼자 다 구워 먹었습니다. 기름진 고기에 속이 뒤집혀 화장실에서 나오지 못하고 있습니다.'}
+     sickMsg:'한돈 열탄불고기를 혼자 다 구워 먹었습니다. 기름진 고기에 속이 뒤집혀 화장실에서 나오지 못하고 있습니다.'},
+    {name:'명동 신전 떡볶이 세트',short:'명동 떡볶이',
+     desc:'쫄깃한 떡볶이·순대·모둠튀김 세트 · 체력 +35 회복',
+     sickMsg:'명동 떡볶이를 순대·튀김까지 두 접시 비웠습니다. 매운 고추장에 속이 쓰려 화장실에서 나오지 못하고 있습니다.'},
+    {name:'맥도날드 빅맥 라지세트',short:'빅맥 라지세트',
+     desc:'빅맥·라지 감자튀김·코카콜라 세트 · 체력 +35 회복',
+     sickMsg:'빅맥 라지세트를 두 개나 먹고 감자튀김까지 비웠습니다. 기름진 패티에 속이 무거워 화장실에서 나오지 못하고 있습니다.'}
   ],
   ji:[
     {name:'갈릭 페퍼 개구리 다리 튀김',short:'개구리 다리 튀김',
@@ -1238,7 +1266,13 @@ var FOOD_LINES={
      sickMsg:'데리야끼 개구리 꼬치를 열 꼬치나 먹었습니다. 달짝지근한 소스와 퓨린에 발가락이 욱신거립니다.'},
     {name:'스파이시 크리스피 개구리 가라아게',short:'크리스피 개구리 가라아게',
      desc:'바삭한 일본식 튀김옷·유자코쇼 소스 · 체력 +30 회복',
-     sickMsg:'크리스피 개구리 가라아게를 혼자 다 비웠습니다. 튀김옷 기름과 퓨린에 발가락이 욱신거립니다.'}
+     sickMsg:'크리스피 개구리 가라아게를 혼자 다 비웠습니다. 튀김옷 기름과 퓨린에 발가락이 욱신거립니다.'},
+    {name:'라면 3개 + 계란 10개 냄비라면',short:'냄비라면 3개+계란 10개',
+     desc:'라면 3개를 한 냄비에 끓이고 계란 10개를 통째로 풀어 넣은 야식 · 체력 +30 회복',
+     sickMsg:'라면 3개에 계란 10개를 다 넣고 국물까지 마셨습니다. 나트륨과 퓨린이 폭발해 발가락이 욱신거립니다.'},
+    {name:'후라이드 참 잘하는 집 후참잘 치킨',short:'후참잘 치킨',
+     desc:'바삭한 후라이드 한 마리와 무·치킨무 세트 · 체력 +30 회복',
+     sickMsg:'후참잘 치킨 한 마리를 혼자 다 뜯었습니다. 기름진 튀김에 퓨린까지 겹쳐 발가락이 욱신거립니다.'}
   ],
   q:[
     {name:'여직원 추천 연어 포케볼',short:'연어 포케볼',
@@ -1289,7 +1323,7 @@ var DOWN_TXT=[
 /* ---------------- 상태 ---------------- */
 function initS(){
   return {
-    char:null,rivals:[],day:1,maxDays:14,cash:0,stamina:100,passes:0,
+    char:null,rivals:[],day:1,maxDays:14,cash:0,stamina:100,passes:0,clock:420,
     prices:{},hist:{},chg:{},forecast:[],drops:[],inv:[],
     logs:[],trades:[],buys:0,selChar:null,muted:false,busy:false,tab:'home',
     runStats:{runs:0,ok:0},careKits:0,weather:null,pendingSale:null,vehicle:'walk',jobUsed:false,
@@ -1337,7 +1371,7 @@ function serializeSave(){
     version:3,
     char:S.char?S.char.key:null,
     rivals:(S.rivals||[]).map(function(r){return {key:r.key,cash:r.cash,inv:r.inv};}),
-    day:S.day,maxDays:S.maxDays,cash:S.cash,
+    day:S.day,maxDays:S.maxDays,cash:S.cash,clock:S.clock,
     stamina:S.stamina,passes:S.passes,prices:S.prices,hist:S.hist,chg:S.chg,forecast:S.forecast,drops:S.drops,
     inv:S.inv,logs:S.logs,trades:S.trades,buys:S.buys,muted:S.muted,runStats:S.runStats,
     careKits:S.careKits,weather:S.weather,deck:S.deck,deckIdx:S.deckIdx,vehicle:S.vehicle,jobUsed:S.jobUsed,
@@ -1386,6 +1420,7 @@ function normSave(o){
   if(typeof out.mealToday!=='number') out.mealToday=0;
   if(typeof out.mealTotal!=='number') out.mealTotal=0;
   if(typeof out.cheatBlockDay!=='number') out.cheatBlockDay=0;
+  if(typeof out.clock!=='number'||!isFinite(out.clock)||out.clock<=0) out.clock=DAY_START;   /* 구버전 = 07:00 */
   if(typeof out.rabbitDay!=='number') out.rabbitDay=0;
   if(!out.rabbitBought||typeof out.rabbitBought!=='object') out.rabbitBought={};
   if(!Array.isArray(out.rabbitIds)) out.rabbitIds=[];
@@ -1510,6 +1545,168 @@ function staminaCost(it){
   var sick=(S.mealSick&&S.char.food.sickType==='stam')?4:0;   /* 배탈 — 컨디션 난조: 오픈런 체력 +4 */
   return Math.round((18+sick+staminaExtra(it))*S.char.staminaMul*vehOf().stam);
 }
+/* ---------------- 시간 · 이동 ---------------- */
+/* 하루는 07:00(420분)에 시작해 22:00(1320분)에 끝난다 */
+var DAY_START=420, DAY_END=1320;
+function pad2(n){ return (n<10?'0':'')+n; }
+function clockStr(m){ m=Math.max(0,Math.round(m==null?(S.clock||0):m)); var h=Math.floor(m/60)%24, mm=m%60; return pad2(h)+':'+pad2(mm); }
+function timeToMin(t){ var p=String(t||'08:00').split(':'); return (Number(p[0])||0)*60+(Number(p[1])||0); }
+function addClock(min){ S.clock=Math.min(DAY_END,Math.max(0,(S.clock==null?DAY_START:S.clock)+min)); }
+/* 이동수단별 평균 속도(km/h) — 도보·지하철 느림 < 버스 < 자전거/킥보드 < 바이크 < 자차 */
+var VEH_SPEED={walk:18,bus710:20,bus567:20,mini:28,wrangler:24,sonata:27,gv80:26,es:27,civic:30,accord:28,civic_q:30,benz_e:30,carnival:26,ebike:22,honda_bike:34,scooter:19};
+/* 매장 소재지 — 서울 미니 지도 좌표 */
+var STORE_AREA={
+  stone:'gangnam',paulsmith:'gangnam',yeezy:'gangnam',adidas:'gangnam',reebok:'gangnam',anta:'gangnam',hazzys:'gangnam',
+  nike:'itaewon',acg:'itaewon',casio:'itaewon',
+  porter:'hannam',supreme:'hannam',hoka:'hannam',
+  tnf:'jamsil',hojino:'jamsil',kbl:'jamsil',
+  lacoste:'myeongdong',drmartens:'myeongdong',eastpak:'myeongdong',asics:'myeongdong',kolon:'myeongdong',polo:'myeongdong',
+  guess:'myeongdong',tommy:'myeongdong',beanpole:'myeongdong',underarmour:'myeongdong',newera:'myeongdong',lacoste_us:'myeongdong',
+  stussy:'seongsu',jansport:'seongsu',
+  converse:'hongdae',nb:'hongdae',nba:'hongdae',
+  lego:'yeouido',hyundai:'yeouido',
+  fubu:'dongdaemun',levis:'namdaemun',giordano:'daehangno',kbo:'dogok'
+};
+var AREA_NAME={ilsan:'일산',seongnam:'성남',garak:'가락동',gangnam:'강남·청담',jamsil:'잠실·송파',itaewon:'이태원',hannam:'한남',
+  myeongdong:'명동·남대문',yeouido:'여의도',hongdae:'홍대',seongsu:'성수',dongdaemun:'동대문',namdaemun:'남대문',daehangno:'대학로',dogok:'도곡'};
+var AREA_POS={ilsan:[0.18,0.10],hongdae:[0.28,0.35],yeouido:[0.30,0.47],myeongdong:[0.44,0.38],namdaemun:[0.50,0.31],daehangno:[0.57,0.27],
+  hannam:[0.50,0.46],itaewon:[0.46,0.50],seongsu:[0.72,0.48],gangnam:[0.62,0.63],dogok:[0.63,0.70],jamsil:[0.78,0.58],garak:[0.82,0.71],seongnam:[0.60,0.82],dongdaemun:[0.60,0.33]};
+var ORIGIN_AREA={yoon:'seongnam',ji:'ilsan',q:'garak'};
+function travelBaseMin(it){ var v=vehOf(), km=storeKm(it.brand); return Math.max(6,Math.round(km/(VEH_SPEED[v.id]||20)*60)+6); }
+function travelEvent(v){
+  var two=(v.id==='ebike'||v.id==='honda_bike'||v.id==='scooter');
+  var tr=(v.id==='walk'||v.id==='bus710'||v.id==='bus567');
+  var r=Math.random();
+  if(r<0.20){
+    if(v.id==='walk'){
+      var q=Math.random();
+      if(q<0.30) return {k:'delay',text:'🚇 1호선 열차 지연·탈선 사고 — 선로 복구 대기로 크게 늦었습니다!',extra:35+Math.floor(Math.random()*11),need:4,stam:0};
+      if(q<0.55) return {k:'delay',text:'🚨 1호선 환승 중 소매치기·도난 발생! (현금 -30,000원)',extra:15,need:0,stam:-3,cash:-30000};
+      return {k:'delay',text:'🚇 9호선 급행 지옥철 — 사람이 너무 많아 2대 보내고 탔습니다!',extra:25+Math.floor(Math.random()*11),need:3,stam:-4};
+    }
+    if(two) return {k:'delay',text:'🚧 골목 공사 우회 — 돌아서 갑니다',extra:25,stam:-3,need:3};
+    if(tr) return {k:'delay',text:(Math.random()<0.5?'🚇 5호선·2호선 신호대기 지연':'🚦 올림픽대로·강변북로 정체 — 지각 위험!'),extra:(Math.random()<0.5?20:35),stam:-2,need:(Math.random()<0.5?3:4)};
+    return {k:'delay',text:'🚦 올림픽대로·강변북로 정체 — 지각 위험!',extra:30,stam:-2,need:4};
+  }
+  if(r<0.28) return {k:'boost',text:'⚡ 뻥 뚫린 강변북로 · 골목 지름길 돌파!',extra:-12,stam:0,need:-3};
+  return {k:'calm',text:'✅ 정시 도착 — 바로 대기열 합류!',extra:0,stam:0,need:0};
+}
+function travelPlan(d,tent){
+  var it=CAT[d.itemId], v=vehOf(), km=storeKm(it.brand);
+  var base=travelBaseMin(it);
+  var ev=tent?{k:'calm',text:'🏕️ 전날 밤부터 자리 지킴 — 지각 면제',extra:0,stam:0,skipLate:true}:travelEvent(v);
+  var min=Math.max(3,base+(ev.extra||0));
+  var arrive=(S.clock==null?DAY_START:S.clock)+min;
+  var open=timeToMin(d.time);
+  return {it:it,v:v,km:km,base:base,ev:ev,min:min,arrive:arrive,open:open,need:(ev.need||0),late:(!tent&&arrive>open),area:STORE_AREA[it.brand]||'gangnam',orgArea:ORIGIN_AREA[(S.char&&S.char.key)||'yoon']||'seongnam'};
+}
+/* ---------------- 서울 지도 이동 장면 ---------------- */
+var TRAVEL=null, TRAVEL_NEED=0;
+function drawTravelMap(ctx,w,h,plan,p){
+  ctx.clearRect(0,0,w,h);
+  /* 미세 그리드 */
+  ctx.strokeStyle='rgba(90,120,160,.07)'; ctx.lineWidth=1;
+  for(var gx=0;gx<w;gx+=32){ ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,h); ctx.stroke(); }
+  for(var gy=0;gy<h;gy+=32){ ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(w,gy); ctx.stroke(); }
+  /* 한강 */
+  ctx.beginPath(); ctx.moveTo(-10,h*0.56);
+  ctx.bezierCurveTo(w*0.28,h*0.50,w*0.45,h*0.62,w*0.62,h*0.55);
+  ctx.bezierCurveTo(w*0.76,h*0.50,w*0.9,h*0.60,w+10,h*0.55);
+  ctx.strokeStyle='rgba(58,120,180,.30)'; ctx.lineWidth=20; ctx.lineCap='round'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-10,h*0.56);
+  ctx.bezierCurveTo(w*0.28,h*0.50,w*0.45,h*0.62,w*0.62,h*0.55);
+  ctx.bezierCurveTo(w*0.76,h*0.50,w*0.9,h*0.60,w+10,h*0.55);
+  ctx.strokeStyle='rgba(120,200,255,.25)'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.fillStyle='rgba(120,200,255,.45)'; ctx.font='9px '+SANS_FONT; ctx.textAlign='left';
+  ctx.fillText('한강', w*0.26, h*0.60);
+  /* 거점 */
+  for(var k in AREA_POS){
+    var a=AREA_POS[k], x=a[0]*w, y=a[1]*h;
+    if(x<12||x>w-12||y<70||y>h-90) continue;
+    ctx.beginPath(); ctx.arc(x,y,2.6,0,Math.PI*2); ctx.fillStyle='rgba(150,170,200,.55)'; ctx.fill();
+    if(k===plan.area) continue;               /* 도착지 라벨은 마커 옆에 따로 그린다 */
+    ctx.font='600 9px '+SANS_FONT; ctx.fillStyle='rgba(160,180,210,.55)'; ctx.textAlign='center';
+    ctx.fillText(AREA_NAME[k], x, y-7);
+  }
+  var o=AREA_POS[plan.orgArea]||AREA_POS.garak, dd=AREA_POS[plan.area]||AREA_POS.gangnam;
+  var ox=o[0]*w, oy=o[1]*h, dx=dd[0]*w, dy=dd[1]*h;
+  var mx=(ox+dx)/2, my=(oy+dy)/2;
+  var nx=-(dy-oy), ny=(dx-ox), len=Math.sqrt(nx*nx+ny*ny)||1;
+  var bend=Math.min(60,Math.abs(dx-ox)*0.3+18);
+  var cx=mx+nx/len*bend, cy=my+ny/len*bend;
+  ctx.setLineDash([5,7]); ctx.strokeStyle='rgba(198,255,61,.45)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(ox,oy); ctx.quadraticCurveTo(cx,cy,dx,dy); ctx.stroke(); ctx.setLineDash([]);
+  /* 지나온 구간 */
+  var steps=Math.max(2,Math.round(28*p));
+  ctx.strokeStyle='rgba(198,255,61,.95)'; ctx.lineWidth=2.6; ctx.beginPath();
+  for(var i=0;i<=steps;i++){
+    var tt=(i/steps)*p;
+    var qx=(1-tt)*(1-tt)*ox+2*(1-tt)*tt*cx+tt*tt*dx;
+    var qy=(1-tt)*(1-tt)*oy+2*(1-tt)*tt*cy+tt*tt*dy;
+    if(i===0) ctx.moveTo(qx,qy); else ctx.lineTo(qx,qy);
+  }
+  ctx.stroke();
+  /* 출발·도착 */
+  ctx.beginPath(); ctx.arc(ox,oy,5,0,Math.PI*2); ctx.fillStyle='#5ad1ff'; ctx.fill();
+  ctx.beginPath(); ctx.arc(dx,dy,6,0,Math.PI*2); ctx.fillStyle='rgba(198,255,61,.25)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(dx,dy,3.2,0,Math.PI*2); ctx.fillStyle='#c6ff3d'; ctx.fill();
+  /* 현재 위치 아이콘 */
+  var tq=p, px=(1-tq)*(1-tq)*ox+2*(1-tq)*tq*cx+tq*tq*dx, py=(1-tq)*(1-tq)*oy+2*(1-tq)*tq*cy+tq*tq*dy;
+  ctx.beginPath(); ctx.arc(px,py,13,0,Math.PI*2); ctx.fillStyle='rgba(10,16,26,.85)'; ctx.fill();
+  ctx.strokeStyle='rgba(198,255,61,.8)'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.font='19px '+EMOJI_FONT; ctx.textAlign='center'; ctx.fillStyle='#fff';
+  ctx.fillText(plan.v.icon, px, py+7);
+  /* 도착지 라벨 */
+  /* 도착지 라벨 — 이동 마커와 겹치지 않게 옆으로 배치 */
+  var rightSide=dx<w*0.68;
+  ctx.textAlign=rightSide?'left':'right';
+  var lx=dx+(rightSide?24:-24);
+  ctx.font='800 11px '+SANS_FONT; ctx.fillStyle='#eef2f9';
+  ctx.fillText(AREA_NAME[plan.area], lx, dy+2);
+  ctx.font='600 9px '+SANS_FONT; ctx.fillStyle='rgba(150,170,200,.8)';
+  ctx.fillText(plan.km+'km · '+plan.min+'분', lx, dy+15);
+}
+function showTravelOverlay(plan,done){
+  var layer=$('#travel-layer'), cvs=$('#travelCanvas');
+  if(!layer||!cvs){ done(); return; }
+  var r=cvs.getBoundingClientRect();
+  if(!r.width){ r={width:390,height:844}; }
+  var dpr=Math.min(2,window.devicePixelRatio||1);
+  cvs.width=Math.max(1,Math.round(r.width*dpr)); cvs.height=Math.max(1,Math.round(r.height*dpr));
+  var ctx=cvs.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  $('#tvTitle').textContent=(AREA_NAME[plan.orgArea]||originName())+' → '+AREA_NAME[plan.area]+(plan.late?' · 지각 위험':'');
+  $('#tvSub').textContent=BRANDS[plan.it.brand].store+' · '+plan.v.icon+' '+plan.v.name;
+  var msg=$('#tvMsg'); msg.className='tvmsg'; msg.textContent='이동 중… 도착 예정 '+clockStr(plan.arrive);
+  layer.classList.add('on');
+  var dur=1300+Math.round(Math.random()*500), t0=performance.now(), finished=false;
+  function finish(){
+    if(finished) return; finished=true;
+    layer.classList.remove('on');
+    layer.onclick=null;
+    done();
+  }
+  function frame(now){
+    var p=Math.min(1,(now-t0)/dur);
+    try{ drawTravelMap(ctx,r.width,r.height,plan,p); }catch(e){}
+    if(p>0.42){
+      msg.textContent=plan.ev.text+(plan.late?' · ⏰ 오픈 '+clockStr(plan.open)+' 마감!':' · 도착 '+clockStr(plan.arrive));
+      msg.className='tvmsg '+(plan.late||plan.ev.k==='delay'?'delay':(plan.ev.k==='boost'?'boost':''));
+    }
+    if(p<1) requestAnimationFrame(frame); else finish();
+  }
+  TRAVEL={finish:finish};
+  layer.onclick=finish;
+  requestAnimationFrame(frame);
+}
+/* 프리뷰용 — 사용자에게 보여줄 지도 장면 */
+function previewTravel(){
+  var mode=(window.__pvMode||'delay');
+  var it=CAT.aj1_chi;
+  var plan={it:it,v:VEH.mini,km:22,base:47,min:77,arrive:457,open:450,late:true,
+    ev:{k:mode,text:(mode==='delay'?'🚦 올림픽대로·강변북로 정체 — 지각 위험!':(mode==='boost'?'⚡ 뻥 뚫린 강변북로 · 골목 지름길 돌파!':'✅ 정시 도착 — 바로 대기열 합류!'))},
+    area:'itaewon',orgArea:'seongnam'};
+  showTravelOverlay(plan,function(){});
+}
 function dropStaminaRange(){
   if(!S.drops||!S.drops.length) return ''+staminaCost();
   var mn=1e9,mx=0;
@@ -1630,7 +1827,7 @@ function genDrops(){
     var ek=exKeys[ei];
     if(ek&&chosen.indexOf(ek)<0) chosen.push(ek);
   }
-  var times=['06:00','08:00','10:00','12:30','15:00','18:00','20:30'];
+  var times=['08:00','09:30','11:00','12:30','14:00','16:00','18:30'];
   var order=shuffle(chosen.map(function(_,x){return x;}));
   var out=[];
   for(var i=0;i<chosen.length;i++){
@@ -1662,6 +1859,7 @@ function startGame(key){
   S.mealToday=0; S.mealTotal=0; S.mealSick=false; S.freezerUsed=false; S.injured=false; S.job2Used=false; S.bulk=null; S.loans=[];
   S.snowpeak=false; S.cheats=[]; S.cheatBlockDay=0;
   S.maxDays=14; S.passBuys=0; S.careBuys=0; S.rabbitBought={}; S.rabbitIds=[]; S.rabbitDay=0;
+  S.clock=DAY_START; S.traveling=false;
   initMarket(); genForecast(); genDrops();
   S.tab='home';
   save();
@@ -1684,6 +1882,7 @@ function render(){
 function renderHeader(){
   $('#hDay').textContent=S.day;
   var hm=$('#hMax'); if(hm) hm.textContent=(S.maxDays>0?('/'+S.maxDays):' · 무한');
+  var hc=$('#hClock'); if(hc){ hc.textContent='⏰ '+clockStr(); hc.classList.toggle('late',(S.clock||0)>=DAY_END); }
   $('#hCash').textContent=fmt(S.cash);
   var st=Math.round(S.stamina);
   $('#hStam').style.width=clamp(st,0,100)+'%';
@@ -1828,7 +2027,7 @@ function renderHome(){
   html+='</ul></div>';
 
   html+='<div class="card"><h3>👟 오늘의 오픈런 <span class="hint">'+S.drops.length+'개 드랍</span></h3>'+
-    '<div class="line">참여 가능 <b>'+plays+'건</b> · 잠금 '+(lockCount)+'건 · 완료 '+S.drops.filter(function(d){return d.done;}).length+'건<br>'+
+    '<div class="line">현재 <b>⏰ '+clockStr()+'</b> · 영업 07:00~22:00 (남은 '+Math.max(0,DAY_END-(S.clock||0))+'분)<br>참여 가능 <b>'+plays+'건</b> · 잠금 '+(lockCount)+'건 · 완료 '+S.drops.filter(function(d){return d.done;}).length+'건<br>'+
     '체력 1회당 <b>'+dropStaminaRange()+'</b>(가격대별) · 보유 체력 <b>'+Math.round(S.stamina)+'</b></div>'+
     '<div class="act" style="margin-top:10px"><button class="btn primary" data-act="tab" data-tab="drop">드랍 라인 보기</button></div></div>';
 
@@ -1930,6 +2129,8 @@ function dropCard(d){
   else if(it.note) h+='<div class="meta" style="color:#a78bfa">'+it.note+'</div>';
   if(it.px) h+='<div class="pxwarn">⚠️ 남대문 PX 출처 · KREAM 검수 페널티 주의 (+20%p)</div>';
   h+='<div class="meta" style="color:#8fb7ff">📍 '+originName()+' 출발 약 '+storeKm(it.brand)+'km · '+(runCost(it)?'교통비 '+fmt(runCost(it))+'원':'지하철 무료')+'</div>';
+  var eta=(S.clock||0)+travelBaseMin(it), openM=timeToMin(d.time), lateEta=eta>openM;
+  h+='<div class="meta" style="color:'+(lateEta?'#ff9b9b':'#8fa6bd')+'">⏰ 오픈 '+d.time+' · 지금 출발 시 도착 <b>'+clockStr(eta)+'</b>'+(lateEta?' — 지각 위험':'')+'</div>';
   h+='<div class="meta" style="color:#c8b6ff">🎮 미니게임 · '+MGLABEL[d.mg||'timing']+'</div>';
   h+='</div></div>';
   h+='<div class="prow"><span>정가 <b>'+fmt(d.msrp)+'</b></span><span style="color:#5c6779">→</span>'+
@@ -1951,7 +2152,7 @@ function dropCard(d){
     '</div>';
     if(!isNowait(it)&&tentOk(it,d)){
       var ts2=tentStam(), cs2=S.stamina>=sc+ts2, cc2=S.cash>=d.msrp+rc+TENT_FEE;
-      h+='<div class="act" style="margin-top:6px"><button class="btn ghost" data-act="run" data-uid="'+d.uid+'" data-tent="1" '+((cs2&&cc2)?'':'disabled')+'>🏕️ 전날 밤 텐트 대기 · 체력 -'+(sc+ts2)+(S.snowpeak?' (스노우피크)':'')+' · '+fmt(rc+TENT_FEE)+'원</button></div>';
+      h+='<div class="act" style="margin-top:6px"><button class="btn ghost" data-act="run" data-uid="'+d.uid+'" data-tent="1" '+((cs2&&cc2)?'':'disabled')+'>🏕️ 전날 밤 텐트 대기 · 지각 면제 · 체력 -'+(sc+ts2)+(S.snowpeak?' (스노우피크)':'')+' · '+fmt(rc+TENT_FEE)+'원</button></div>';
     }
     if(!canSt) h+='<div class="doneline" style="color:#ff9b9b">체력이 부족합니다 — '+foodOf().icon+' '+foodOf().name+'을 먹거나 하루를 마감하세요.</div>';
     if(!canCash) h+='<div class="doneline" style="color:#ff9b9b">현금이 부족해 정가 구매가 불가합니다.</div>';
@@ -2163,40 +2364,69 @@ function bailOut(d,it){
 }
 
 function attemptRun(d, tent){
-  if(S.busy) return;
+  if(S.busy||S.traveling) return;
   var it=CAT[d.itemId];
   if(isLocked(d)){toast('전용 라인에는 입장할 수 없습니다.');return;}
   if(d.done){toast('이미 오늘 도전한 드랍입니다.');return;}
+  if((S.clock||0)>=DAY_END){ toast('⏰ 오늘 영업이 끝났습니다 — 하루 마감을 눌러 주세요','bad'); return; }
   var sc=staminaCost(it)+(tent?tentStam():0), rc=runCost(it)+(tent?TENT_FEE:0);
   if(S.stamina<sc){toast(tent?'체력이 부족해 밤샘 대기를 할 수 없습니다.':'체력이 부족합니다.');return;}
   if(S.cash<d.msrp+rc){toast('현금이 부족합니다.');return;}
   if(rc){ S.cash-=rc; }
   S.stamina=clamp(S.stamina-sc,0,100);
   S.runStats.runs++;
-  if(isNowait(it)){          /* 웨이팅 없음 → 미니게임 없이 즉시 구매 */
+  var plan=travelPlan(d,tent);
+  if(plan.ev&&plan.ev.stam) S.stamina=clamp(S.stamina+plan.ev.stam,0,100);
+  if(plan.ev&&plan.ev.cash){ var _loss=Math.min(Math.max(0,S.cash),-plan.ev.cash); S.cash-=_loss; }
+  TRAVEL_NEED=(plan.tent||tent)?0:(plan.need||0);
+  S.clock=Math.min(DAY_END,plan.arrive+(isNowait(it)?10:25));
+  save();
+  if(isNowait(it)){          /* 웨이팅 없음 → 지도 이동 후 미니게임 없이 즉시 구매 */
+    if(plan.late){ lateModal(plan); markDrop(d,'fail'); render(); return; }
     S.cash-=d.msrp;
     addLot(S.inv,it.id,d.msrp,S.day,'mint');
     S.buys++; S.runStats.ok++;
     markDrop(d,'bought');
     SFX.coin();
-    toast('Hojino — 줄 서지 않고 바로 구매 완료','ok');
+    toast('웨이팅 없음 — 줄 서지 않고 바로 구매 완료 ('+clockStr()+' 도착)','ok');
     render(); return;
   }
-  if(!isNowait(it)&&bailOut(d,it)) return;   /* 급한 호출로 강제 이탈 */
-  openMini(d, tent);
+  S.traveling=true;
+  showTravelOverlay(plan,function(){
+    S.traveling=false;
+    if(plan.late){ lateModal(plan); markDrop(d,'fail'); render(); return; }
+    if(bailOut(d,it)) return;   /* 급한 호출로 강제 이탈 */
+    openMini(d, tent);
+  });
+}
+/* 지각 — 매장에 늦어 줄을 서지 못한다 */
+function lateModal(plan){
+  SFX.lose();
+  var h='<h2 style="color:#ff9b9b">⏰ 지각! 줄을 서지 못했습니다</h2><div class="sub">'+BRANDS[plan.it.brand].store+' · '+plan.it.name+'</div>';
+  h+='<div class="line" style="margin-bottom:10px">이동 중 지연으로 <b>오픈 '+clockStr(plan.open)+'</b>을 넘겨 <b>'+clockStr(plan.arrive)+'</b>에 도착했습니다. 이미 대기열이 마감돼 입장하지 못했습니다.'+(plan.ev&&plan.ev.k==='delay'?'<br><span style="color:#ffb3b3">'+plan.ev.text+'</span>':'')+'</div>';
+  h+='<div class="mbig"><span>오픈 마감</span><b>'+clockStr(plan.open)+'</b></div>';
+  h+='<div class="mbig"><span>도착 시각</span><b style="color:#ff5f5f">'+clockStr(plan.arrive)+'</b></div>';
+  h+='<div class="mbig"><span>이번 드랍</span><b style="color:#ff9b9b">실패 · 오늘 다시 도전 불가</b></div>';
+  h+='<div class="line" style="font-size:10px;margin-top:6px">다음엔 더 빠른 이동수단을 쓰거나 미리 출발하세요. 전날 밤 텐트 대기는 지각이 면제됩니다.</div>';
+  h+='<button class="btn primary" style="width:100%;margin-top:12px" data-act="closemodal">확인</button>';
+  modal(h,null,true);
 }
 
 function usePass(d){
   if(S.passes<=0) return;
   if(d.done||isLocked(d)) return;
   if(S.cash<d.msrp+runCost(CAT[d.itemId])){toast('현금이 부족합니다.');return;}
+  var it=CAT[d.itemId];
+  var tm=travelBaseMin(it)+20;
+  if((S.clock||0)+tm>timeToMin(d.time)){ toast('⏰ 지각 — 패스권은 입장 시각을 보장하지 않습니다 ('+(S.clock||0)+'분 기준)','bad'); return; }
   S.passes--;
   S.cash-=d.msrp+runCost(CAT[d.itemId]);
+  addClock(tm);
   addLot(S.inv,d.itemId,d.msrp,S.day,'mint');
   S.buys++; S.runStats.ok++;
   markDrop(d,'bought');
   SFX.coin();
-  toast('패스권 사용 — '+CAT[d.itemId].name+' 정가 구매 완료','ok');
+  toast('패스권 사용 — '+it.name+' 정가 구매 완료 ('+clockStr()+' 도착)','ok');
   render();
 }
 
@@ -2429,6 +2659,7 @@ function doJob2(){
   S.stamina=clamp(S.stamina-jb.stam,0,100);
   S.cash+=jb.pay;
   S.job2Used=true;
+  addClock(300);
   SFX.coin();
   toast(jb.icon+' '+jb.name+' — 일당 +'+won(jb.pay),'ok');
   render();
@@ -2441,6 +2672,7 @@ function doFreezer(){
   S.stamina=clamp(S.stamina-FREEZER.stam,0,100);
   S.cash+=FREEZER.pay;
   S.freezerUsed=true;
+  addClock(420);
   if(Math.random()<FREEZER.injury){
     var fee=Math.min(S.cash,FREEZER.fee);
     S.cash-=fee; S.stamina=0; S.injured=true;
@@ -2464,6 +2696,7 @@ function doJob(){
   S.stamina=clamp(S.stamina-jb.stam,0,100);
   S.cash+=jb.pay;
   S.jobUsed=true;
+  addClock(360);
   SFX.coin();
   toast(jb.icon+' '+jb.name+' — 일당 +'+won(jb.pay),'ok');
   render();
@@ -2480,6 +2713,7 @@ function buyFood(){
   S.cash-=cost;
   S.mealToday=(S.mealToday||0)+1;
   S.mealTotal=(S.mealTotal||0)+1;
+  addClock(15);
   var n=S.mealTotal;
   var chance=mealRisk(n);
   if(chance>0&&Math.random()<chance){
@@ -2567,6 +2801,7 @@ function doRabbitBuy(id){
   if(!S.rabbitBought) S.rabbitBought={};
   S.rabbitBought[id]=true;                    /* 당일 재구매 불가 (먹튀 포함) */
   S.cash-=price;
+  addClock(10);
   if(Math.random()<0.30){                     /* 배대지 먹튀 30% */
     SFX.lose();
     var h='<h2 style="color:#ff7d7d">📦 먹튀당했습니다</h2><div class="sub">토끼홈 미국 직구 · '+it.name+'</div>'+
@@ -2602,19 +2837,19 @@ function careCost(){ return 50000+25000*(S.careBuys||0); }
 function buyPass(){
   var cost=passCost();
   if(S.cash<cost){ toast('현금이 부족합니다 — '+fmt(cost)+'원 필요','bad'); return; }
-  S.cash-=cost; S.passes++; S.passBuys=(S.passBuys||0)+1;
+  S.cash-=cost; S.passes++; S.passBuys=(S.passBuys||0)+1; addClock(5);
   SFX.tap(); toast('오픈런 패스권 1장 구매 ('+fmt(cost)+'원) · 다음 장 '+fmt(passCost())+'원','ok'); render();
 }
 function buySnowpeak(){
   if(S.snowpeak){toast('이미 보유 중입니다.');return;}
   if(S.cash<350000){toast('현금이 부족합니다 — 350,000원 필요');return;}
-  S.cash-=350000; S.snowpeak=true;
+  S.cash-=350000; S.snowpeak=true; addClock(10);
   SFX.coin(); toast('⛺ 스노우피크 어메니티돔 S 구매 — 텐트런 체력 -5','ok'); render();
 }
 function buyCare(){
   var cost=careCost();
   if(S.cash<cost){ toast('현금이 부족합니다 — '+fmt(cost)+'원 필요','bad'); return; }
-  S.cash-=cost; S.careKits++; S.careBuys=(S.careBuys||0)+1;
+  S.cash-=cost; S.careKits++; S.careBuys=(S.careBuys||0)+1; addClock(5);
   SFX.tap(); toast('박스 케어 킷 1개 구매 ('+fmt(cost)+'원) · 다음 개 '+fmt(careCost())+'원','ok'); render();
 }
 
@@ -2785,6 +3020,7 @@ function nextDay(){
     }
   }
   S.stamina=clamp(S.stamina+40,0,100);
+  S.clock=DAY_START;                 /* 새 날 07:00 시작 */
   S.jobUsed=false;
   S.mealToday=0; S.mealSick=false; S.freezerUsed=false; S.injured=false; S.job2Used=false; S.bulk=null;
   S.rabbitBought={};                 /* 토끼홈 당일 재구매 제한 초기화 */
@@ -2923,6 +3159,7 @@ function finishBulk(m,ok,info){
 
 function openMini(d, tent, bulk){
   var it=CAT[d.itemId];
+  var trNeed=TRAVEL_NEED||0; TRAVEL_NEED=0;
   S.busy=true;
   $('#mTitle').textContent=bulk?('🔥 대량구매 · '+it.name+' '+bulk.qty+'켤레'):(BRANDS[it.brand].store.split(' ')[0]+' · '+it.name);
   var mt=$('#mThumb'); if(mt) mt.src=THUMB[it.id]||'';
@@ -2945,6 +3182,7 @@ function openMini(d, tent, bulk){
       kind:kind,scene:scene,tent:!!tent,phase:(kind==='timing'?'queue':kind),
       t0:performance.now(),last:performance.now(),
       p:0,dir:1,speed:0.78+0.22*(comp-1),
+      travelNeed:trNeed,
       zoneC:0.5,zoneW:Math.min(0.52,(0.30*(1+tol))*(tent?1.45:1)),
       hits:0,need:tent?2:3,misses:0,time:14,
       defTotal:tent?1:2,defIdx:0,defOk:0,defWait:0,defActive:0,guardWin:comp===3?0.60:(comp===2?0.74:0.9),
@@ -3479,7 +3717,7 @@ function mgFinish(){
   /* ⌨️ 큐보드 — 오픈런 타이밍·사이즈 스나이핑 판정 보너스 +4 */
   var qBonus=(S.char.key==='q'&&['timing','size'].indexOf(m.kind)>=0)?4:0;
   score+=qBonus;
-  var need=56+(m.comp-1)*10+(m.scene?m.scene.need:0)-(m.tent?18:0);
+  var need=56+(m.comp-1)*10+(m.scene?m.scene.need:0)-(m.tent?18:0)+(m.travelNeed||0);
   need=Math.max(22,need);
   if(S.char.key==='yoon'&&m.it.brand==='yeezy') need-=6;
   var success=hits>=2&&score>=need;
@@ -3778,6 +4016,7 @@ function showHelp(){
     '· <b>하루 최대 3회</b>까지 먹을 수 있습니다.<br>'+
     '· 과식 부작용은 <b>시즌 누적</b> 기준 — 5회까지 정상, 6회 25%, 7회 45%, 8회 이상 70%. 윤게이·큐팀장은 <b>🤢 배탈</b>(체력 -20 · 약값 8,000원 · 오늘 오픈런 체력 소모 +4), 지찬수는 <b>🦶 통풍</b>(체력 -20 · 병원비 8,000원 · 오늘 초록 존 판정 -6%p).<br><br>'+
     '<b>체력 소모</b><br>· 오픈런 1회 기본 18(캐릭터·이동수단 보정). <b>아이템 가격이 비쌀수록 추가로 듭니다</b> — 15만원 미만 +0, 15~40만원 +3, 40~100만원 +7, 100~300만원 +11, 300만원 이상(지샥 MR-G 등) +17.<br><br>'+
+    '<b>⏰ 시간 · 이동</b><br>· 하루는 <b>07:00</b>에 시작해 <b>22:00</b>에 끝납니다. 상단 HUD의 시계로 현재 시각을 확인하세요.<br>· 드랍마다 오픈 시각(08:00~18:30)이 있습니다. <b>거리 ÷ 이동수단 속도</b>로 도착 시각이 정해지고, <b>오픈 시각을 넘기면 지각</b> — 지도 이동 화면에서 지각 판정 후 미니게임에 입장하지 못하고 그 드랍은 실패합니다(전날 밤 텐트 대기는 지각 면제).<br>· 속도 — 도보·지하철 18km/h < 버스 20 < 전동 킥보드 19 < 전기자전거 22 < 자차 24~30 < 혼다 바이크 34.<br>· 이동 중 <b>28%</b> 확률로 변수가 생깁니다 — 정체·신호대기(도착 +20~40분, 커트라인 +3~4, 체력 -2), 이륜 골목 공사 우회(체력 -3), 지름길(도착 -12분, 커트라인 -3).<br>· <b>도보·지하철</b>은 서울 지하철 변수도 있습니다 — 1호선 탈선·지연(+35~45분, 커트라인 +4), 1호선 환승 중 소매치기·도난(현금 -30,000원, 체력 -3, +15분), 9호선 급행 지옥철(+25~35분, 체력 -4, 커트라인 +3).<br>· 오픈런 1회 = 이동 + 대기 25분, 일당 6시간 · 냉동창고 7시간 · 식사 15분 · 직구 10분 · 상점 5분이 지나갑니다. 22:00 이후엔 오픈런을 시작할 수 없습니다.<br><br>'+
     '<b>이동수단</b><br>· 오픈런마다 교통비/유류비가 나가고, 차량은 체력·존 판정·박스 보호를 보정합니다.<br>· <b>도보·지하철·710번·567번 버스는 무료로 바로 선택</b>할 수 있고, <b>개인차량은 해금 비용</b>을 내야 탑승합니다(한 번 사면 시즌 내내 유지).<br>'+
     '· 윤게이 — NF소나타 150,000원 · 미니쿠퍼 250,000원 · 랭글러 320,000원 · <b>전기자전거 90,000원</b>(충전비 저렴 · 체력 -10% · 존 +3% · 박스 보호 0%) / 지찬수 — 시빅 180,000원 · 어코드 220,000원 · 렉서스 ES 300,000원 · GV80 400,000원 · <b>혼다 바이크 130,000원</b>(존 +9% · 장마 박스 보호 낮음) / 큐팀장 — 시빅 180,000원 · 카니발 330,000원(박스 보호 16%p) · 벤츠 E클래스 360,000원(존 +10% · 체력 -20%) · <b>전동 킥보드 70,000원</b>(존 +5% · 유지비 저렴)<br>'+
     '· 자차 유지비는 1회 15,000~40,000원 수준으로 비쌉니다(버스는 1,500원 + 10km 초과 5km당 100원).<br>'+
