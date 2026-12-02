@@ -1314,7 +1314,7 @@ var CHARS={
     gearRisk:0.02}
 };
 
-/* ---------------- 날짜별 회복 메뉴 로테이션 ---------------- */
+/* ---------------- 회복 메뉴 풀 (섭취할 때마다 무작위 출제) ---------------- */
 var FOOD_LINES={
   yoon:[
     {name:'빽쿡 제주돼지 부대찌개 밀키트',short:'제주돼지 부대찌개',
@@ -1398,16 +1398,35 @@ var FOOD_LINES={
      sickMsg:'매콤 족발 한 접시에 막국수까지 비웠습니다. 매운 양념에 속이 쓰려 새벽에 화장실 신세입니다.'}
   ]
 };
-/* 오늘의 회복 메뉴 — 캐릭터 라인을 날짜로 순환 (가격·회복·부작용 규칙은 캐릭터 공통) */
+/* 오늘의 회복 메뉴 — 캐릭터 메뉴 풀에서 완전 무작위로 뽑는다 (가격·회복·부작용 규칙은 캐릭터 공통)
+   뽑힌 인덱스는 S.foodPick[key]={day,idx}에 저장 — 섭취하기 전까지는 화면·새로고침 모두 같은 메뉴,
+   buyFood()로 1회 섭취하면 foodReroll()이 직전 메뉴와 다른 새 인덱스로 갱신한다. 날짜가 바뀌어도 다시 뽑는다. */
+function foodKeyOf(c){ c=c||S.char||{}; return c.key||''; }
+function foodPoolOf(c){ return FOOD_LINES[foodKeyOf(c)]||[]; }
+function foodPick(c,day){
+  var key=foodKeyOf(c), arr=foodPoolOf(c);
+  if(!arr.length) return 0;
+  if(!S.foodPick||typeof S.foodPick!=='object') S.foodPick={};
+  var d=(day==null?S.day:day), p=S.foodPick[key];
+  if(!p||p.day!==d||typeof p.idx!=='number'||p.idx<0||p.idx>=arr.length){
+    p=S.foodPick[key]={day:d, idx:Math.floor(Math.random()*arr.length)};
+  }
+  return p.idx;
+}
+/* 섭취 직후 다음 메뉴 — 같은 메뉴가 연속으로 나오지 않도록 직전 인덱스를 제외하고 다시 뽑는다 */
+function foodReroll(c){
+  var key=foodKeyOf(c), arr=foodPoolOf(c);
+  if(arr.length<2) return;
+  var prev=foodPick(c), idx=prev;
+  while(idx===prev) idx=Math.floor(Math.random()*arr.length);
+  S.foodPick[key]={day:S.day, idx:idx};
+}
 function foodOf(c,day){
   c=c||S.char;
   var base=c.food, arr=FOOD_LINES[c.key]||[], o={};
   for(var k in base) o[k]=base[k];
   if(arr.length){
-    var d=(day==null?S.day:day);
-    /* 하루 중에도 1회 섭취할 때마다(mealToday) 다음 다른 메뉴로 바뀌고, 날짜가 바뀌면 다시 순환 */
-    var off=(day==null?(S.mealToday||0):0);
-    var v=arr[(((d-1)+off)%arr.length+arr.length)%arr.length];
+    var v=arr[foodPick(c,day)];
     for(var k2 in v) o[k2]=v[k2];
   }
   return o;
@@ -1438,7 +1457,8 @@ function initS(){
     lux:[],luxLoss:0,luxTries:0,luxWins:0,scamLog:[],pendingLux:null,mealToday:0,mealTotal:0,mealSick:false,
     freezerUsed:false,injured:false,job2Used:false,bulk:null,loans:[],snowpeak:false,ownedVeh:[],
     cheats:[],cheatBlockDay:0,
-    passBuys:0,careBuys:0,rabbitBought:{},rabbitIds:[],rabbitDay:0,deck:null,deckIdx:0,wifeEvents:0,introSeen:false
+    passBuys:0,careBuys:0,rabbitBought:{},rabbitIds:[],rabbitDay:0,deck:null,deckIdx:0,wifeEvents:0,introSeen:false,
+    foodPick:{}
   };
 }
 var S=initS();
@@ -1488,7 +1508,7 @@ function serializeSave(){
     bulk:S.bulk,loans:S.loans,snowpeak:S.snowpeak,ownedVeh:S.ownedVeh,
     cheats:S.cheats,cheatBlockDay:S.cheatBlockDay,
     passBuys:S.passBuys,careBuys:S.careBuys,rabbitBought:S.rabbitBought,rabbitIds:S.rabbitIds,rabbitDay:S.rabbitDay,
-    wifeEvents:S.wifeEvents,introSeen:S.introSeen
+    wifeEvents:S.wifeEvents,introSeen:S.introSeen,foodPick:S.foodPick
   };
 }
 var _idbT=0,_idbPending=null,_idbTimer=null;
@@ -1531,6 +1551,7 @@ function normSave(o){
   if(typeof out.clock!=='number'||!isFinite(out.clock)||out.clock<=0) out.clock=DAY_START;   /* 구버전 = 07:00 */
   if(!out.loc||!AREA_POS[out.loc]) out.loc=null;   /* 위치 없음 = 집에서 출발 */
   if(typeof out.rabbitDay!=='number') out.rabbitDay=0;
+  if(!out.foodPick||typeof out.foodPick!=='object') out.foodPick={};   /* 구버전 = 섭취 전 첫 무작위 뽑기 */
   if(!out.rabbitBought||typeof out.rabbitBought!=='object') out.rabbitBought={};
   if(!Array.isArray(out.rabbitIds)) out.rabbitIds=[];
   if(!out.runStats||typeof out.runStats!=='object') out.runStats={runs:0,ok:0};
@@ -2062,6 +2083,7 @@ function startGame(key){
   S.stamina=100; S.passes=0; S.inv=[]; S.logs=[]; S.trades=[]; S.buys=0; S.ownedVeh=[];
   S.runStats={runs:0,ok:0}; S.careKits=0; S.deck=buildDeck(); S.deckIdx=0; S.vehicle='walk'; S.jobUsed=false;
   S.mealToday=0; S.mealTotal=0; S.mealSick=false; S.freezerUsed=false; S.injured=false; S.job2Used=false; S.bulk=null; S.loans=[];
+  S.foodPick={};
   S.snowpeak=false; S.cheats=[]; S.cheatBlockDay=0;
   S.maxDays=14; S.passBuys=0; S.careBuys=0; S.rabbitBought={}; S.rabbitIds=[]; S.rabbitDay=0;
   S.clock=DAY_START; S.loc=null; S.traveling=false;
@@ -3014,6 +3036,7 @@ function buyFood(){
   S.cash-=cost;
   S.mealToday=(S.mealToday||0)+1;
   S.mealTotal=(S.mealTotal||0)+1;
+  foodReroll();                      /* 섭취 직후 다음 메뉴를 새 랜덤으로 (직전 메뉴 제외) */
   addClock(15);
   var n=S.mealTotal;
   var chance=mealRisk(n);
@@ -4581,7 +4604,7 @@ function showHelp(){
     '· 중고나라 판매는 수수료가 없지만 25%(명품·30만원 이상은 30%) 확률로 사기를 당해 <b>물건과 판매 대금을 모두</b> 잃습니다. 판매에 성공해도 <b>10%(명품·리스크 품목·PX·토끼홈 직구는 24%)</b> 확률로 허위 신고·분쟁이 접수돼 다음 날 <b>🚨 더치트 등재</b> — 합의금과 이틀 거래 정지가 붙습니다.<br>'+
     '6) 하루 마감을 누르면 <b>라이벌 2명</b>의 하루가 각각 공개됩니다. 14일 뒤 총자산(현금+재고 평가)으로 <b>1~3위</b>를 가리고, 상단 HUD와 리포트에 내 순위·1위와의 격차가 표시됩니다.<br><br>'+
 '<b>일당</b><br>· 하루 한 번, 체력을 써서 현금을 법니다. 윤게이 → 쿠팡 물류센터(13만원/체력35) · 공사장 신호수(9.5만원/체력22), 지찬수 → 여수 공장 특근(16만원/체력40) · 컴퓨터 지도 표시 노가다(11만원/체력25), 큐팀장 → 압구정 돈까스집 튀김 알바(10.5만원/체력23).<br>· 둘 다 가능한 공통 고수익: <b>🧊 쿠팡 냉동창고</b>(26만원/체력65) — 35% 확률로 부상(동상·허리)으로 체력 0 · 치료비 3만원 · 당일 오픈런 불가.<br><br>'+
-    '<b>체력 회복 · 과식 주의</b><br>· 메뉴는 <b>먹을 때마다 바뀝니다</b>(하루 중에도 1회 섭취하면 바로 다음 메뉴로, 날짜가 바뀌면 다시 순환) — 윤게이 🍲 빽쿡 시리즈(제주돼지 부대찌개 · 빽햄 감자 짜글이 · 매콤 콩나물 불고기 · 애호박 고추장찌개 · 새마을식당 한돈 열탄불고기, 체력 +35), 지찬수 🍗 개구리 특식(갈릭 페퍼 다리 튀김 · 마라 볶음 · 버터 갈릭 구이 · 데리야끼 꼬치 · 크리스피 가라아게, 체력 +30), 큐팀장 🍱 회복 메뉴 11종(여직원 추천 연어 포케볼 · 마라탕+꿔바로우 · 아이스 아메리카노+크로플 · 애들 재우고 야식 치킨 · 압구정 수제 안심카츠 정식 · 한남 트러플 크림 파스타 · 오마카세 런치 스시 · 돈코츠 라멘+교자 · 애들 보양 한우 갈비탕 · 스페셜티 라떼+소금빵 · 매콤 족발+막국수, 체력 +32).<br>'+
+    '<b>체력 회복 · 과식 주의</b><br>· 메뉴는 <b>먹을 때마다 무작위로 바뀝니다</b>(섭취 전에는 같은 메뉴로 고정, 1회 섭취하면 직전과 다른 메뉴가 새로 뽑히고, 날짜가 바뀌면 또 새로 뽑힘) — 윤게이 🍲 빽쿡 시리즈(제주돼지 부대찌개 · 빽햄 감자 짜글이 · 매콤 콩나물 불고기 · 애호박 고추장찌개 · 새마을식당 한돈 열탄불고기, 체력 +35), 지찬수 🍗 개구리 특식(갈릭 페퍼 다리 튀김 · 마라 볶음 · 버터 갈릭 구이 · 데리야끼 꼬치 · 크리스피 가라아게, 체력 +30), 큐팀장 🍱 회복 메뉴 11종(여직원 추천 연어 포케볼 · 마라탕+꿔바로우 · 아이스 아메리카노+크로플 · 애들 재우고 야식 치킨 · 압구정 수제 안심카츠 정식 · 한남 트러플 크림 파스타 · 오마카세 런치 스시 · 돈코츠 라멘+교자 · 애들 보양 한우 갈비탕 · 스페셜티 라떼+소금빵 · 매콤 족발+막국수, 체력 +32).<br>'+
     '· 가격은 <b>그날 섭취 횟수 × 30,000원</b> (1회 3만 · 2회 6만 · 3회 9만) — <b>날짜가 바뀌면 다시 30,000원부터</b> 시작합니다.<br>'+
     '· <b>하루 최대 3회</b>까지 먹을 수 있습니다.<br>'+
     '· 과식 부작용은 <b>시즌 누적</b> 기준 — 5회까지 정상, 6회 25%, 7회 45%, 8회 이상 70%. 윤게이·큐팀장은 <b>🤢 배탈</b>(체력 -20 · 약값 8,000원 · 오늘 오픈런 체력 소모 +4), 지찬수는 <b>🦶 통풍</b>(체력 -20 · 병원비 8,000원 · 오늘 초록 존 판정 -6%p).<br><br>'+
