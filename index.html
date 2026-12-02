@@ -207,6 +207,10 @@ iframe{display:none}
   background:rgba(255,95,95,.08);border:1px solid rgba(255,95,95,.28);border-radius:10px;padding:7px 9px;margin-top:9px;line-height:1.45}
 .lockbadge small{display:block;color:#c9a7a7;font-weight:600;margin-top:2px}
 .doneline{font-size:11px;font-weight:800;color:var(--lime);margin-top:8px}
+/* 앞선 드랍 포기 경고 */
+.warnbox{background:rgba(255,95,95,.10);border:1px solid rgba(255,95,95,.45);border-radius:10px;padding:9px 10px;
+  color:#ffc2c2;font-size:11.5px;font-weight:800;line-height:1.5;margin:0 0 10px;word-break:keep-all}
+.warnbox b{color:#ff5f5f}
 /* inventory */
 .lot{background:linear-gradient(180deg,#151d2b,#101621);border:1px solid var(--line);border-radius:15px;padding:11px;margin-bottom:9px}
 .lot .l1{display:flex;align-items:center;gap:8px}
@@ -309,6 +313,20 @@ iframe{display:none}
 .lux .num{display:flex;align-items:baseline;gap:5px;margin-top:6px;font-size:10px;color:#8b95a9;flex-wrap:wrap}
 .lux .num b{font-size:14px;color:#ffd0e6;font-weight:900}
 .lux .num s{color:#6d788e;margin-left:4px}
+/* 대량구매 찬스 — 가격 요약 칩 + 풀폭 CTA */
+.lux.bulkcard{background:linear-gradient(180deg,#231827,#130f1a);border-color:rgba(255,140,60,.45)}
+.lux.bulkcard .lrow{align-items:center}
+.bulknums{display:flex;gap:6px;margin-top:9px}
+.bulknums .bk{flex:1;min-width:0;background:rgba(255,140,60,.07);border:1px solid rgba(255,140,60,.20);border-radius:10px;padding:6px 7px}
+.bulknums .bk span{display:block;font-size:8.5px;font-weight:800;color:#c2a49a;letter-spacing:.1px}
+.bulknums .bk b{display:block;font-size:11.5px;font-weight:900;color:#ffd2a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.bulknums .bk b.up{color:#8ee6a8}.bulknums .bk b.dn{color:#ff8a8a}
+.bulknums .bk s{display:block;font-size:8.5px;color:#6d788e;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.bulkcta{display:block;width:100%;margin-top:10px;min-height:46px;border:0;border-radius:12px;
+  background:linear-gradient(180deg,#ffb347,#ff7a1a);color:#2a1200;font-size:13px;font-weight:900;font-family:inherit;
+  box-shadow:0 6px 16px rgba(255,122,26,.20)}
+.bulkcta:active{transform:scale(.985)}
+.bulkcta:disabled{background:#1a2130;color:#57627a;box-shadow:none;border:1px solid #232c3d}
 .riskbadge{display:inline-block;font-size:9.5px;font-weight:900;color:#ff9b9b;background:rgba(255,95,95,.12);border:1px solid rgba(255,95,95,.34);border-radius:7px;padding:3px 6px;margin-top:7px}
 .badge.gucci{background:#d9c6a0}.badge.prada{background:#c9c9c9}.badge.hoka{background:#9fe6f2}.badge.asics{background:#a9c1ff}
 .badge.giordano{background:#cfd6c9}.badge.guess{background:#e0c3c3}.badge.levis{background:#e8a08f}.badge.fubu{background:#c9b2ff}
@@ -779,7 +797,7 @@ var BRANDS={
   anta:{name:'안타',store:'안타 강남 플래그십',cls:'anta'},
   nike_ts:{name:'나이키 타임스퀘어',store:'영등포 타임스퀘어 나이키',cls:'nike'},
   cdg:{name:'꼼데가르송',store:'꼼데가르송 한남 플래그십',cls:'cdg'},
-  daewhan:{name:'대한미역',store:'대한미역 미역국집 · 가락동',cls:'hojino'}
+  daewhan:{name:'대한미역',store:'대한미역 미역국집 · 일산',cls:'hojino'}
 };
 
 /* ---------------- 이동수단 ---------------- */
@@ -870,7 +888,7 @@ var STORE_DIST={
   anta:{yoon:14,ji:34,q:9},        /* 강남 안타 */
   nike_ts:{yoon:29,ji:23,q:23},    /* 영등포 타임스퀘어 */
   cdg:{yoon:21,ji:30,q:13},        /* 한남 꼼데가르송 */
-  daewhan:{yoon:18,ji:41,q:3}      /* 가락동 미역국집 */
+  daewhan:{yoon:44,ji:3,q:36}      /* 일산 미역국집 */
 };
 function storeKm(brand){
   var d=STORE_DIST[brand]; if(!d) return 0;
@@ -884,7 +902,7 @@ function costFor(v,km){
   if(v.id==='bus710'||v.id==='bus567') return 1500+Math.max(0,Math.ceil((km-10)/5))*100;
   return Math.round((v.cost+km*(v.fuel||0))/100)*100;
 }
-function runCost(it){return costFor(vehOf(), it?storeKm(it.brand):0);}
+function runCost(it){return costFor(vehOf(), it?legKm(it.brand):0);}
 function costRange(v){
   if(!v.cost) return [0,0];
   var mn=1e9,mx=0;
@@ -1361,7 +1379,7 @@ var DOWN_TXT=[
 /* ---------------- 상태 ---------------- */
 function initS(){
   return {
-    char:null,rivals:[],day:1,maxDays:14,cash:0,stamina:100,passes:0,clock:420,
+    char:null,rivals:[],day:1,maxDays:14,cash:0,stamina:100,passes:0,clock:420,loc:null,
     prices:{},hist:{},chg:{},forecast:[],drops:[],inv:[],
     logs:[],trades:[],buys:0,selChar:null,muted:false,busy:false,tab:'home',
     runStats:{runs:0,ok:0},careKits:0,weather:null,pendingSale:null,vehicle:'walk',jobUsed:false,
@@ -1409,7 +1427,7 @@ function serializeSave(){
     version:3,
     char:S.char?S.char.key:null,
     rivals:(S.rivals||[]).map(function(r){return {key:r.key,cash:r.cash,inv:r.inv};}),
-    day:S.day,maxDays:S.maxDays,cash:S.cash,clock:S.clock,
+    day:S.day,maxDays:S.maxDays,cash:S.cash,clock:S.clock,loc:S.loc,
     stamina:S.stamina,passes:S.passes,prices:S.prices,hist:S.hist,chg:S.chg,forecast:S.forecast,drops:S.drops,
     inv:S.inv,logs:S.logs,trades:S.trades,buys:S.buys,muted:S.muted,runStats:S.runStats,
     careKits:S.careKits,weather:S.weather,deck:S.deck,deckIdx:S.deckIdx,vehicle:S.vehicle,jobUsed:S.jobUsed,
@@ -1459,6 +1477,7 @@ function normSave(o){
   if(typeof out.mealTotal!=='number') out.mealTotal=0;
   if(typeof out.cheatBlockDay!=='number') out.cheatBlockDay=0;
   if(typeof out.clock!=='number'||!isFinite(out.clock)||out.clock<=0) out.clock=DAY_START;   /* 구버전 = 07:00 */
+  if(!out.loc||!AREA_POS[out.loc]) out.loc=null;   /* 위치 없음 = 집에서 출발 */
   if(typeof out.rabbitDay!=='number') out.rabbitDay=0;
   if(!out.rabbitBought||typeof out.rabbitBought!=='object') out.rabbitBought={};
   if(!Array.isArray(out.rabbitIds)) out.rabbitIds=[];
@@ -1605,7 +1624,7 @@ var STORE_AREA={
   stone:'gangnam',paulsmith:'gangnam',yeezy:'gangnam',adidas:'gangnam',reebok:'gangnam',anta:'gangnam',hazzys:'gangnam',
   nike:'itaewon',acg:'itaewon',casio:'itaewon',nike_ts:'yeongdeungpo',
   porter:'hannam',supreme:'hannam',hoka:'hannam',cdg:'hannam',
-  tnf:'jamsil',hojino:'jamsil',kbl:'jamsil',daewhan:'garak',
+  tnf:'jamsil',hojino:'jamsil',kbl:'jamsil',daewhan:'ilsan',
   lacoste:'myeongdong',drmartens:'myeongdong',eastpak:'myeongdong',asics:'myeongdong',kolon:'myeongdong',polo:'myeongdong',
   guess:'myeongdong',tommy:'myeongdong',beanpole:'myeongdong',underarmour:'myeongdong',newera:'myeongdong',lacoste_us:'myeongdong',
   stussy:'seongsu',jansport:'seongsu',
@@ -1618,33 +1637,81 @@ var AREA_NAME={ilsan:'일산',seongnam:'성남',garak:'가락동',gangnam:'강�
 var AREA_POS={ilsan:[0.18,0.10],hongdae:[0.28,0.35],yeouido:[0.30,0.47],myeongdong:[0.44,0.38],namdaemun:[0.50,0.31],daehangno:[0.57,0.27],
   hannam:[0.50,0.46],itaewon:[0.46,0.50],seongsu:[0.72,0.48],gangnam:[0.62,0.63],dogok:[0.63,0.70],jamsil:[0.78,0.58],garak:[0.82,0.71],seongnam:[0.60,0.82],dongdaemun:[0.60,0.33],yeongdeungpo:[0.34,0.56]};
 var ORIGIN_AREA={yoon:'seongnam',ji:'ilsan',q:'garak'};
-function travelBaseMin(it){ var v=vehOf(), km=storeKm(it.brand); return Math.max(6,Math.round(km/(VEH_SPEED[v.id]||20)*60)+6); }
+/* 현재 위치(S.loc) ↔ 다음 매장 지역 사이 도로 거리(km) — 지도 좌표 기반 */
+var AREA_KM_PER_UNIT=45;
+function areaKm(a,b){
+  if(!a||!b) return 0;
+  if(a===b) return 2;                                   /* 같은 지역 안 이동 */
+  var p=AREA_POS[a]||AREA_POS.gangnam, q=AREA_POS[b]||AREA_POS.gangnam;
+  var dx=p[0]-q[0], dy=p[1]-q[1];
+  return Math.max(2,Math.round(Math.sqrt(dx*dx+dy*dy)*AREA_KM_PER_UNIT));
+}
+function curArea(){ return (S.loc&&AREA_POS[S.loc])?S.loc:null; }
+function curAreaName(){ var a=curArea(); return a?(AREA_NAME[a]||originName()):originName(); }
+/* 이동 거리: 하루 첫 이동은 집(캐릭터별 거리표), 매장을 한 번 간 뒤부터는 현재 위치에서 */
+function legKm(brand){
+  var dest=STORE_AREA[brand]||'gangnam';
+  var from=curArea();
+  if(!from) return storeKm(brand);
+  return areaKm(from,dest);
+}
+function travelBaseMin(it){ var v=vehOf(), km=legKm(it.brand); return Math.max(6,Math.round(km/(VEH_SPEED[v.id]||20)*60)+6); }
 function travelEvent(v){
-  var two=(v.id==='ebike'||v.id==='honda_bike'||v.id==='scooter');
-  var tr=(v.id==='walk'||v.id==='bus710'||v.id==='bus567');
   var r=Math.random();
-  if(r<0.20){
-    if(v.id==='walk'){
-      var q=Math.random();
-      if(q<0.30) return {k:'delay',text:'🚇 1호선 열차 지연·탈선 사고 — 선로 복구 대기로 크게 늦었습니다!',extra:35+Math.floor(Math.random()*11),need:4,stam:0};
-      if(q<0.55) return {k:'delay',text:'🚨 1호선 환승 중 소매치기·도난 발생! (현금 -30,000원)',extra:15,need:0,stam:-3,cash:-30000};
-      return {k:'delay',text:'🚇 9호선 급행 지옥철 — 사람이 너무 많아 2대 보내고 탔습니다!',extra:25+Math.floor(Math.random()*11),need:3,stam:-4};
+  if(r<0.25){
+    var id=v.id;
+    if(id==='walk'){
+      var we=pick([
+        {k:'delay',text:'🚇 1호선 열차 지연·탈선 사고 — 선로 복구 대기로 크게 늦었습니다!',extra:35,jit:11,need:4,stam:0},
+        {k:'delay',text:'🚨 1호선 환승 중 소매치기·도난 발생! (현금 -30,000원)',extra:15,need:0,stam:-3,cash:-30000},
+        {k:'delay',text:'🚇 9호선 급행 지옥철 — 사람이 너무 많아 2대 보내고 탔습니다!',extra:25,jit:11,need:3,stam:-4},
+        {k:'delay',text:'🚇 2호선 강남·신도림 환승 인파에 밀려 두 정거장을 그냥 지나쳤습니다',extra:20,need:2,stam:-2},
+        {k:'delay',text:'🚪 지하철 출구를 잘못 나와 사거리를 한 바퀴 돌았습니다',extra:10,need:0,stam:-1},
+        {k:'delay',text:'🪜 에스컬레이터 고장 — 계단으로 층층이 올라갔습니다 (체력 -6)',extra:8,need:1,stam:-6}
+      ]);
+      if(we.jit) we.extra+=Math.floor(Math.random()*we.jit);
+      return we;
     }
-    if(two) return {k:'delay',text:'🚧 골목 공사 우회 — 돌아서 갑니다',extra:25,stam:-3,need:3};
-    if(tr) return {k:'delay',text:(Math.random()<0.5?'🚇 5호선·2호선 신호대기 지연':'🚦 올림픽대로·강변북로 정체 — 지각 위험!'),extra:(Math.random()<0.5?20:35),stam:-2,need:(Math.random()<0.5?3:4)};
-    return {k:'delay',text:'🚦 올림픽대로·강변북로 정체 — 지각 위험!',extra:30,stam:-2,need:4};
+    if(id==='bus710'||id==='bus567'){
+      return pick([
+        {k:'delay',text:(Math.random()<0.5?'🚇 5호선·2호선 신호대기 지연':'🚦 올림픽대로·강변북로 정체 — 지각 위험!'),extra:(Math.random()<0.5?20:35),need:(Math.random()<0.5?3:4),stam:-2},
+        {k:'delay',text:'🚌 만차 버스가 정류장을 그냥 통과 — 다음 차를 기다렸습니다',extra:20,need:2,stam:-1},
+        {k:'delay',text:'🚌 버스전용차로 접촉사고로 도로가 꽈였 — 30분을 서 있었습니다',extra:30,need:3,stam:-2},
+        {k:'delay',text:'🤕 급정거에 발목을 삐끗했습니다 (체력 -5)',extra:6,need:1,stam:-5}
+      ]);
+    }
+    if(id==='honda_bike'){
+      return pick([
+        {k:'delay',text:'👮 이륜차 검문·단속에 걸려 면허·서류 확인을 받았습니다',extra:20,need:2,stam:-1},
+        {k:'delay',text:'🛞 노면 미끄럼 — 급제동에 중심을 잃었습니다 (체력 -5)',extra:12,need:1,stam:-5},
+        {k:'delay',text:'🚧 골목 공사 우회 — 돌아서 갑니다',extra:25,stam:-3,need:3}
+      ]);
+    }
+    if(id==='ebike'||id==='scooter'){
+      return pick([
+        {k:'delay',text:'🔋 배터리 방전 — 킥보드를 끌고 걸어갔습니다 (체력 -8)',extra:25,need:2,stam:-8},
+        {k:'delay',text:'🅿️ 견인 구역에 세워 둔 대가 — 과태료 20,000원',extra:12,need:0,stam:-2,cash:-20000},
+        {k:'delay',text:'🚧 골목 공사 우회 — 돌아서 갑니다',extra:25,stam:-3,need:3}
+      ]);
+    }
+    return pick([
+      {k:'delay',text:'🚦 올림픽대로·강변북로 정체 — 지각 위험!',extra:30,need:4,stam:-2},
+      {k:'delay',text:'🅿️ 매장 주차장 만차 — 지하 4층까지 빙빙 돌았습니다 (주차비 -10,000원)',extra:25,need:2,stam:-1,cash:-10000},
+      {k:'delay',text:'📷 불법주정차 단속에 적발 — 과태료 40,000원',extra:10,need:0,stam:0,cash:-40000},
+      {k:'delay',text:'💥 접촉사고로 타이어 펑크 — 수리비 30,000원',extra:35,need:3,stam:-2,cash:-30000}
+    ]);
   }
-  if(r<0.28) return {k:'boost',text:'⚡ 뻥 뚫린 강변북로 · 골목 지름길 돌파!',extra:-12,stam:0,need:-3};
+  if(r<0.32) return {k:'boost',text:'⚡ 뻥 뚫린 강변북로 · 골목 지름길 돌파!',extra:-12,stam:0,need:-3};
   return {k:'calm',text:'✅ 정시 도착 — 바로 대기열 합류!',extra:0,stam:0,need:0};
 }
 function travelPlan(d,tent){
-  var it=CAT[d.itemId], v=vehOf(), km=storeKm(it.brand);
+  var it=CAT[d.itemId], v=vehOf(), km=legKm(it.brand);
   var base=travelBaseMin(it);
   var ev=tent?{k:'calm',text:'🏕️ 전날 밤부터 자리 지킴 — 지각 면제',extra:0,stam:0,skipLate:true}:travelEvent(v);
   var min=Math.max(3,base+(ev.extra||0));
   var arrive=(S.clock==null?DAY_START:S.clock)+min;
   var open=timeToMin(d.time);
-  return {it:it,v:v,km:km,base:base,ev:ev,min:min,arrive:arrive,open:open,need:(ev.need||0),late:(!tent&&arrive>open),area:STORE_AREA[it.brand]||'gangnam',orgArea:ORIGIN_AREA[(S.char&&S.char.key)||'yoon']||'seongnam'};
+  return {it:it,v:v,km:km,base:base,ev:ev,min:min,arrive:arrive,open:open,need:(ev.need||0),late:(!tent&&arrive>open),wait:(arrive<open),area:STORE_AREA[it.brand]||'gangnam',orgArea:curArea()||(ORIGIN_AREA[(S.char&&S.char.key)||'yoon']||'seongnam')};
 }
 /* ---------------- 서울 지도 이동 장면 ---------------- */
 var TRAVEL=null, TRAVEL_NEED=0;
@@ -1735,7 +1802,7 @@ function showTravelOverlay(plan,done){
     var p=Math.min(1,(now-t0)/dur);
     try{ drawTravelMap(ctx,r.width,r.height,plan,p); }catch(e){}
     if(p>0.42){
-      msg.textContent=plan.ev.text+(plan.late?' · ⏰ 오픈 '+clockStr(plan.open)+' 마감!':' · 도착 '+clockStr(plan.arrive));
+      msg.textContent=plan.ev.text+(plan.late?' · ⏰ 오픈 '+clockStr(plan.open)+' 마감!':(plan.wait?' · ⏰ 오픈 '+clockStr(plan.open)+'까지 대기':' · 도착 '+clockStr(plan.arrive)));
       msg.className='tvmsg '+(plan.late||plan.ev.k==='delay'?'delay':(plan.ev.k==='boost'?'boost':''));
     }
     if(p<1) requestAnimationFrame(frame); else finish();
@@ -1905,7 +1972,7 @@ function startGame(key){
   S.mealToday=0; S.mealTotal=0; S.mealSick=false; S.freezerUsed=false; S.injured=false; S.job2Used=false; S.bulk=null; S.loans=[];
   S.snowpeak=false; S.cheats=[]; S.cheatBlockDay=0;
   S.maxDays=14; S.passBuys=0; S.careBuys=0; S.rabbitBought={}; S.rabbitIds=[]; S.rabbitDay=0;
-  S.clock=DAY_START; S.traveling=false;
+  S.clock=DAY_START; S.loc=null; S.traveling=false;
   initMarket(); genForecast(); genDrops();
   S.tab='home';
   save();
@@ -2062,7 +2129,7 @@ function renderHome(){
   var vv=vehOf();
   html+='<div class="card"><h3>🚗 이동수단 <span class="hint">'+(S.vehicle==='walk'?'기본':'선택 적용중')+'</span></h3>'+
     '<div class="vehcur">'+vthumb(vv.id)+'<div class="vcinfo"><b>'+vv.name+'</b><span>'+vv.desc+'</span>'+
-    '<i>출발지 '+originName()+' · 체력 <b>-'+staminaCost()+'</b>/회부터 · 유지비 <b>'+(vv.cost?fmt(costRange(vv)[0])+'~'+fmt(costRange(vv)[1])+'원':'없음')+'</b> · 박스 보호 <b>'+Math.round(vehBoxProt()*100)+'%p</b></i></div></div>'+
+    '<i>출발지 '+curAreaName()+' · 체력 <b>-'+staminaCost()+'</b>/회부터 · 유지비 <b>'+(vv.cost?fmt(costRange(vv)[0])+'~'+fmt(costRange(vv)[1])+'원':'없음')+'</b> · 박스 보호 <b>'+Math.round(vehBoxProt()*100)+'%p</b></i></div></div>'+
     '<div class="act" style="margin-top:10px"><button class="btn ghost" data-act="vehm">이동수단 변경</button></div></div>';
   html+='<div class="card"><h3>📰 오늘의 리셀 뉴스 <span class="hint">내일 시세에 반영</span></h3>'+
     '<div class="wx '+(S.weather&&S.weather.rain?'rain':'')+'">'+(S.weather&&S.weather.rain?'🌧 ':'☀️ ')+(S.weather?S.weather.text:'')+
@@ -2133,16 +2200,20 @@ function renderDrops(){
   var BB=S.bulk;
   if(BB&&!BB.done){
     var bIt=CAT[BB.itemId], btotal=BB.unit*BB.qty, bName=bIt.name;
-    html+='<div class="lux" style="border-color:rgba(255,140,60,.55)">'+
+    var bOk=!!(S.cash>=btotal), bProfit=priceOf(bIt)-BB.unit;
+    html+='<div class="lux bulkcard">'+
       '<div class="lrow">'+thumb(bIt,'modthumb')+'<div class="lt">'+
       '<div class="badge '+BRANDS[bIt.brand].cls+'" style="display:inline-block;margin-bottom:4px">'+BRANDS[bIt.brand].name+'</div>'+
       '<div class="ln">🔥 '+bName+' 대량구매 찬스</div>'+
-      '<div class="seller">'+S.char.name+' 전용 · 오늘만 · '+BB.qty+'켤레 묶음 · 미니게임 성공 시 확보</div>'+
-      '<div class="num">묶음가 <b>'+fmt(btotal)+'원</b> <s>정가 '+fmt(bIt.msrp*BB.qty)+'원</s></div>'+
-      '<div class="num" style="font-size:9.5px">켤레당 '+fmt(BB.unit)+'원 · 현재 시세 '+fmt(priceOf(bIt))+'원</div>'+
+      '<div class="seller">'+S.char.name+' 전용 · 오늘만 · '+BB.qty+'켤레 묶음<br>미니게임 성공 시 창고 재고 통째로 확보</div>'+
       '</div></div>'+
-      '<div class="act"><button class="btn '+(S.cash>=btotal?'gold':'')+'" data-act="bulkbuy" '+(S.cash>=btotal?'':'disabled')+'>'+
-      (S.cash>=btotal?'🔥 미니게임 도전 · '+fmt(btotal)+'원':'현금 부족')+'</button></div></div>';
+      '<div class="bulknums">'+
+        '<div class="bk"><span>묶음가</span><b>'+fmt(btotal)+'원</b><s>'+BB.qty+'켤레 묶음</s></div>'+
+        '<div class="bk"><span>켤레당</span><b>'+fmt(BB.unit)+'원</b><s>정가 '+fmt(bIt.msrp)+'원</s></div>'+
+        '<div class="bk"><span>예상 차익</span><b class="'+(bProfit>=0?'up':'dn')+'">'+(bProfit>=0?'+':'')+fmt(bProfit*BB.qty)+'원</b><s>시세 '+fmt(priceOf(bIt))+'원 기준</s></div>'+
+      '</div>'+
+      '<button class="bulkcta" data-act="bulkbuy" '+(bOk?'':'disabled')+'>'+
+      (bOk?'🔥 미니게임 도전 · '+fmt(btotal)+'원':'현금 부족 · '+fmt(btotal)+'원 필요')+'</button></div>';
   }else if(BB&&BB.done){
     html+='<div class="muted" style="font-size:10.5px;padding:0 4px 6px">🔥 오늘의 대량구매 찬스는 이미 사용했습니다.</div>';
   }
@@ -2177,12 +2248,12 @@ function dropCard(d){
   if(it.trap) h+='<div class="meta" style="color:#ff9b9b;font-weight:800">'+it.note+' · 검수 불합격 위험 높음</div>';
   else if(it.note) h+='<div class="meta" style="color:#a78bfa">'+it.note+'</div>';
   if(it.px) h+='<div class="pxwarn">⚠️ 남대문 PX 출처 · KREAM 검수 페널티 주의 (+20%p)</div>';
-  h+='<div class="meta" style="color:#8fb7ff">📍 '+originName()+' 출발 약 '+storeKm(it.brand)+'km · '+(runCost(it)?'교통비 '+fmt(runCost(it))+'원':'지하철 무료')+'</div>';
+  h+='<div class="meta" style="color:#8fb7ff">📍 '+curAreaName()+' 출발 약 '+legKm(it.brand)+'km · '+(runCost(it)?'교통비 '+fmt(runCost(it))+'원':'지하철 무료')+'</div>';
   var eta=(S.clock||0)+travelBaseMin(it), openM=timeToMin(d.time), lateEta=eta>openM;
   if(closed&&!d.done&&!locked){
     h+='<div class="meta" style="color:#8b95a9">⏰ 오픈 마감 <b>'+d.time+'</b> 경과 · 현재 <b>'+clockStr()+'</b> — 참가 불가</div>';
   }else{
-    h+='<div class="meta" style="color:'+(lateEta?'#ff9b9b':'#8fa6bd')+'">⏰ 오픈 '+d.time+' · 지금 출발 시 도착 <b>'+clockStr(eta)+'</b>'+(lateEta?' — 지각 위험':'')+'</div>';
+    h+='<div class="meta" style="color:'+(lateEta?'#ff9b9b':'#8fa6bd')+'">⏰ 오픈 '+d.time+' · 지금 출발 시 도착 <b>'+clockStr(eta)+'</b>'+(lateEta?' — 지각 위험':(eta<openM?' · 오픈까지 대기':''))+'</div>';
   }
   h+='<div class="meta" style="color:#c8b6ff">🎮 미니게임 · '+MGLABEL[d.mg||'timing']+'</div>';
   h+='</div></div>';
@@ -2426,7 +2497,34 @@ function bailOut(d,it){
   return true;
 }
 
-function attemptRun(d, tent){
+/* 앞선(더 이른 오픈) 참여 가능 드랍 — 이 드랍에 먼저 가면 마감돼 버린다 */
+function earlierOpenDrops(d){
+  var closeMin=timeToMin(d.time), out=[];
+  for(var i=0;i<S.drops.length;i++){
+    var o=S.drops[i];
+    if(o.uid===d.uid||o.done||isLocked(o)||dropClosed(o)) continue;
+    if(timeToMin(o.time)<closeMin) out.push(o);
+  }
+  out.sort(function(a,b){return timeToMin(a.time)-timeToMin(b.time);});
+  return out;
+}
+var PENDING_RUN=null;
+function askEarlierRun(d, tent, isPass){
+  var e=earlierOpenDrops(d);
+  if(!e.length) return false;
+  PENDING_RUN={uid:d.uid,tent:!!tent,pass:!!isPass};
+  var times=e.map(function(o){return o.time;}).join('·');
+  var h='<h2>⏰ 앞선 드랍이 남아 있습니다</h2><div class="sub">'+d.time+' · '+CAT[d.itemId].name+'</div>';
+  h+='<div class="line" style="margin-bottom:10px">이 드랍(<b>'+d.time+'</b>)에 먼저 참가하면 현재 시각이 <b>'+d.time+'</b> 이후로 넘어가, 앞에 있는 드랍 <b>'+e.length+'건('+times+')</b>은 마감되어 참여할 수 없습니다.</div>';
+  h+='<div class="warnbox">⚠️ 이 드랍에 먼저 줄 서면 앞에 있는 드랍 <b>'+e.length+'건('+times+')</b>을 <b>포기</b>해야 합니다.</div>';
+  h+='<div class="line" style="font-weight:800;margin-bottom:14px">정말 여기 먼저 줄을 서시겠습니까?</div>';
+  h+='<button class="btn ghost" style="width:100%" data-act="closemodal">다른 드랍 먼저 보기</button>';
+  h+='<button class="btn primary" style="width:100%;margin-top:8px" data-act="runnow">그래도 먼저 줄 서기</button>';
+  modal(h);
+  return true;
+}
+
+function attemptRun(d, tent, force){
   if(S.busy||S.traveling) return;
   var it=CAT[d.itemId];
   if(isLocked(d)){toast('전용 라인에는 입장할 수 없습니다.');return;}
@@ -2436,6 +2534,7 @@ function attemptRun(d, tent){
   var sc=staminaCost(it)+(tent?tentStam():0), rc=runCost(it)+(tent?TENT_FEE:0);
   if(S.stamina<sc){toast(tent?'체력이 부족해 밤샘 대기를 할 수 없습니다.':'체력이 부족합니다.');return;}
   if(S.cash<d.msrp+rc){toast('현금이 부족합니다.');return;}
+  if(!force&&askEarlierRun(d,tent,false)) return;   /* 앞선 드랍을 버리는 경고 — 확인 후 출발 */
   if(rc){ S.cash-=rc; }
   S.stamina=clamp(S.stamina-sc,0,100);
   S.runStats.runs++;
@@ -2443,7 +2542,10 @@ function attemptRun(d, tent){
   if(plan.ev&&plan.ev.stam) S.stamina=clamp(S.stamina+plan.ev.stam,0,100);
   if(plan.ev&&plan.ev.cash){ var _loss=Math.min(Math.max(0,S.cash),-plan.ev.cash); S.cash-=_loss; }
   TRAVEL_NEED=(plan.tent||tent)?0:(plan.need||0);
-  S.clock=Math.min(DAY_END,plan.arrive+(isNowait(it)?10:25));
+  /* 조기 도착 시 오픈 시각까지 대기 — 현재 시각은 해당 드랍의 오픈 이후로 넘어간다 */
+  S.clock=Math.min(DAY_END,Math.max(plan.arrive,plan.open)+(isNowait(it)?10:25));
+  S.loc=plan.area;                                  /* 다음 드랍은 이 매장에서 출발 */
+  try{ renderHeader(); }catch(e){}                   /* 헤더 시계도 즉시 반영 */
   save();
   if(isNowait(it)){          /* 웨이팅 없음 → 지도 이동 후 미니게임 없이 즉시 구매 */
     if(plan.late){ lateModal(plan); markDrop(d,'fail'); render(); return; }
@@ -2452,7 +2554,7 @@ function attemptRun(d, tent){
     S.buys++; S.runStats.ok++;
     markDrop(d,'bought');
     SFX.coin();
-    toast('웨이팅 없음 — 줄 서지 않고 바로 구매 완료 ('+clockStr()+' 도착)','ok');
+    toast('웨이팅 없음 — 줄 서지 않고 바로 구매 완료 ('+clockStr()+' 도착'+(plan.wait?' · '+d.time+' 오픈 대기':'')+')','ok');
     render(); return;
   }
   S.traveling=true;
@@ -2476,7 +2578,7 @@ function lateModal(plan){
   modal(h,null,true);
 }
 
-function usePass(d){
+function usePass(d, force){
   if(S.passes<=0) return;
   if(d.done||isLocked(d)) return;
   if(dropClosed(d)){ toast('⏰ 이미 오픈 마감된 드랍입니다','bad'); return; }
@@ -2484,9 +2586,11 @@ function usePass(d){
   var it=CAT[d.itemId];
   var tm=travelBaseMin(it)+20;
   if((S.clock||0)+tm>timeToMin(d.time)){ toast('⏰ 지각 — 패스권은 입장 시각을 보장하지 않습니다 ('+(S.clock||0)+'분 기준)','bad'); return; }
+  if(!force&&askEarlierRun(d,false,true)) return;   /* 앞선 드랍을 버리는 경고 */
   S.passes--;
   S.cash-=d.msrp+runCost(CAT[d.itemId]);
-  addClock(tm);
+  S.clock=Math.min(DAY_END,Math.max((S.clock||0)+tm,timeToMin(d.time)));   /* 조기 도착 시 오픈 시각까지 대기 */
+  S.loc=STORE_AREA[it.brand]||'gangnam';
   addLot(S.inv,d.itemId,d.msrp,S.day,'mint');
   S.buys++; S.runStats.ok++;
   markDrop(d,'bought');
@@ -2519,6 +2623,8 @@ document.addEventListener('click',function(e){
   else if(act==='mute'){ S.muted=!S.muted; renderHeader(); save(); BGM.apply(); if(!S.muted) SFX.tap(); }
   else if(act==='run'){ var d=findDrop(el.dataset.uid); if(d) attemptRun(d, el.dataset.tent==='1'); }
   else if(act==='pass'){ var d2=findDrop(el.dataset.uid); if(d2) usePass(d2); }
+  else if(act==='runnow'){ var pr=PENDING_RUN; PENDING_RUN=null; closeModal();
+    if(pr){ var pd=findDrop(pr.uid); if(pd){ if(pr.pass) usePass(pd,true); else attemptRun(pd,pr.tent,true); } } }
   else if(act==='sell1'){ openSaleModal(el.dataset.uid,false); }
   else if(act==='sellall'){ openSaleModal(el.dataset.uid,true); }
   else if(act==='caretoggle'){ if(S.pendingSale){S.pendingSale.care=!S.pendingSale.care; renderSaleModal();} }
@@ -3086,6 +3192,7 @@ function nextDay(){
   }
   S.stamina=clamp(S.stamina+40,0,100);
   S.clock=DAY_START;                 /* 새 날 07:00 시작 */
+  S.loc=null;                        /* 새 날은 각자 집에서 출발 */
   S.jobUsed=false;
   S.mealToday=0; S.mealSick=false; S.freezerUsed=false; S.injured=false; S.job2Used=false; S.bulk=null;
   S.rabbitBought={};                 /* 토끼홈 당일 재구매 제한 초기화 */
@@ -4063,7 +4170,7 @@ function buyVeh(id){
   render(); openVehModal();
 }
 function openVehModal(){
-  var h='<h2>이동수단 선택</h2><div class="sub">'+originName()+' 출발 · 개인차량은 해금 후 자유 전환 · 거리가 멀수록 유지비 증가</div>';
+  var h='<h2>이동수단 선택</h2><div class="sub">'+curAreaName()+' 출발 · 개인차량은 해금 후 자유 전환 · 거리가 멀수록 유지비 증가</div>';
   var list=vehList();
   for(var i=0;i<list.length;i++){
     var v=list[i], on=S.vehicle===v.id, owned=vehOwned(v), can=v.unlockCost?(S.cash>=v.unlockCost):true;
@@ -4104,7 +4211,7 @@ function showHelp(){
     '<b>Hojino</b><br>· 변호균이 만든 커스텀 브랜드 · 송파 쇼룸 드랍 · 세 캐릭터 모두 구매 가능<br>· 캡은 무난한 인기템, <b>티셔츠는 함정템</b> — 한 번 빨면 목 늘어나서 크림 검수 반송·페널티 위험이 높음<br>· 인기가 없어 웨이팅(줄서기 미니게임) 없이 <b>즉시 구매</b> — 교통비·체력만 내고 바로 가져옵니다.<br><br>'+
     '<b>3인 경쟁</b><br>· 타이틀에서 윤게이 · 지찬수 · 큐팀장 중 1명을 고르면 나머지 2명이 각자 자금·재고로 움직이는 AI 라이벌이 됩니다.<br>· 상단 HUD에 1~3위 순위와 1위와의 격차, 하루 마감 리포트에 두 라이벌의 활동이 각각 표시됩니다.<br><br>'+
     '<b>전용 라인</b><br>· 윤게이(윤종진) → 아디다스 이지 3종 · 폴스미스 멀티 스트라이프 남방 · <b>에어포스 1 로우 검은완창</b> · <b>르브론 클리블랜드 #23 스윙맨 저지</b> (다른 캐릭터 구매 불가)<br>· 지찬수 → 조던 1 로얄토 250 · 555088-041, G-SHOCK MR-G 프로그맨 MRG-BF1000EB-1ADR 13,995,000원, <b>조던 11 레트로 레전드 블루(하늘색)</b>, <b>하든 휴스턴 #13 스윙맨 저지</b><br>· 큐팀장 → 나이키 ACG 라인(마운틴 플라이 2 로우 · 스미스 서밋 카고 팬츠 · 스톰핏 ADV 마운틴 재킷), 에어 모어 업템포 96 검흰, <b>에어포스 1 로우 하늘완창</b>, <b>테이텀 보스턴 #0 스윙맨 저지</b><br><br>'+
-    '<b>🏅 스포츠 레전드 라인</b><br>· NBA 스토어 홍대 — 데미안 릴라드 포틀랜드 #0 · 지미 버틀러 마이애미 #22 · 세스 커리 샬럿 #30 · 야니스 아데토쿤보 밀워키 #34 · 앤서니 에드워즈 미네소타 #5 · 조엘 엠비드 필라델피아 #21 · SGA 오클라호마시티 #2 · 클레이 탐슨 골든스테이트 #11 스윙맨 저지<br>· 시그니처 농구화 — 커리 플로우 10(언더아머 명동) · 줌 프릭 6(이태원 나이키) · AE 1(아디다스 강남) · 엠비드 원(언더아머 명동) · 컨버스 SHAI 001(컨버스 홍대) · 안타 KT 9(안타 강남)<br>· <b>NBA 한정판 전용</b> — 윤게이 르브론 레이커스 #23 한정판 · 지찬수 스테픈&세스 커리 형제 한정판 세트 · 큐팀장 케빈 듀란트 골든스테이트 #35 한정판 (다른 캐릭터 구매 불가, 하루 전용 드랍 로테이션)<br>· KBL 레전드 스토어 잠실 — 하승진(KCC #32) · 이현중(국가대표 #7) · 허재(기아 엔터프라이즈 #9) · 한기범(기아자동차 #15) · 서장훈(삼성 썬더스 #11) 유니폼<br>· KBO 야구회관 스토어(도곡) — 추신수 외야 글러브 · 이대호 빅보이 시그니처 배트 · 류현진(한화 #99) · 오타니(LA 다저스 #17) 저지<br>· 뉴에라 명동 — 양키스 · 화이트삭스 · 타이거즈 · 레드삭스 <b>59FIFTY 리미티드</b> 볼캡(월드시리즈·스페셜 패치 한정판, 일반 캡보다 리셀 프리미엄·경쟁도 높음)<br>· <b>영등포 타임스퀘어 나이키</b> — 조던 1 시카고 리마스터 · 에어맥스 1 애니버서리 · 덩크 짐 레드 · 에어포스 1 타임스퀘어 한정 패키지<br>· <b>노스페이스 콜라보</b> — 슈프림 스터디드 눕시 · 카우스 레트로 1996 눕시 · 구찌 눕시 · MM6 써클 히말라야 / <b>꼼데가르송 한남</b> — 플레이 하트 가디건 · 컨버스 척70 · 나이키 코치 재킷<br>· 거리(가락동·성남·일산) — 잠실 KBL 4·17·40km, 도곡 KBO 8·14·33km, 명동 뉴에라 17·27·24km, 타임스퀘어 23·29·23km, 꼼데 한남 13·21·30km, 대한미역 가락동 3·18·41km.<br><br>'+
+    '<b>🏅 스포츠 레전드 라인</b><br>· NBA 스토어 홍대 — 데미안 릴라드 포틀랜드 #0 · 지미 버틀러 마이애미 #22 · 세스 커리 샬럿 #30 · 야니스 아데토쿤보 밀워키 #34 · 앤서니 에드워즈 미네소타 #5 · 조엘 엠비드 필라델피아 #21 · SGA 오클라호마시티 #2 · 클레이 탐슨 골든스테이트 #11 스윙맨 저지<br>· 시그니처 농구화 — 커리 플로우 10(언더아머 명동) · 줌 프릭 6(이태원 나이키) · AE 1(아디다스 강남) · 엠비드 원(언더아머 명동) · 컨버스 SHAI 001(컨버스 홍대) · 안타 KT 9(안타 강남)<br>· <b>NBA 한정판 전용</b> — 윤게이 르브론 레이커스 #23 한정판 · 지찬수 스테픈&세스 커리 형제 한정판 세트 · 큐팀장 케빈 듀란트 골든스테이트 #35 한정판 (다른 캐릭터 구매 불가, 하루 전용 드랍 로테이션)<br>· KBL 레전드 스토어 잠실 — 하승진(KCC #32) · 이현중(국가대표 #7) · 허재(기아 엔터프라이즈 #9) · 한기범(기아자동차 #15) · 서장훈(삼성 썬더스 #11) 유니폼<br>· KBO 야구회관 스토어(도곡) — 추신수 외야 글러브 · 이대호 빅보이 시그니처 배트 · 류현진(한화 #99) · 오타니(LA 다저스 #17) 저지<br>· 뉴에라 명동 — 양키스 · 화이트삭스 · 타이거즈 · 레드삭스 <b>59FIFTY 리미티드</b> 볼캡(월드시리즈·스페셜 패치 한정판, 일반 캡보다 리셀 프리미엄·경쟁도 높음)<br>· <b>영등포 타임스퀘어 나이키</b> — 조던 1 시카고 리마스터 · 에어맥스 1 애니버서리 · 덩크 짐 레드 · 에어포스 1 타임스퀘어 한정 패키지<br>· <b>노스페이스 콜라보</b> — 슈프림 스터디드 눕시 · 카우스 레트로 1996 눕시 · 구찌 눕시 · MM6 써클 히말라야 / <b>꼼데가르송 한남</b> — 플레이 하트 가디건 · 컨버스 척70 · 나이키 코치 재킷<br>· 거리(가락동·성남·일산) — 잠실 KBL 4·17·40km, 도곡 KBO 8·14·33km, 명동 뉴에라 17·27·24km, 타임스퀘어 23·29·23km, 꼼데 한남 13·21·30km, 대한미역 일산 36·44·3km.<br><br>'+
     '<b>남대문 PX · 리바이스</b><br>· 리바이스는 남대문 PX 발매 — 택·가품 검수 리스크로 KREAM 검수 페널티 확률 +20%p<br><br>'+
     '<b>🎮 오픈런 미니게임 (7종)</b><br>· 드랍마다 7종 중 하나가 출제됩니다 — ① 줄서기 타이밍(초록 존) ② 셔터 오픈 광클(3.6초 연타) ③ 번호표 순서(1→2→…→6 · 5.0초 · 텐트 대기 시 5개·6.0초) ④ 재입고 캐치(초록 불빛) ⑤ 🤖 봇 방지 캡차(4×4 16칸에서 같은 아이콘 4개 · 7초 · 헛탭 -1.2초, 텐트 대기 시 5개·9초) ⑥ 👀 점원 눈치 보기(✅ 지금 전진일 때만 연타, 🚨 감시 중 탭은 뒤로 밀림) ⑦ 📏 목표 사이즈 스나이핑(제시 사이즈를 3회 연속 정확히).<br>· 각 미니게임 상단 바에 <b>남은 시간(초)</b>이 숫자로 표시되고 실제 시간과 같이 줄어듭니다. 오답·헛탭으로 시간이 0이 되면 즉시 종료됩니다.<br>· ① 줄서기의 <b>새치기 방어</b>는 새치기꾼이 뜨기 전(<b>경계 중</b>)에 탭하면 헛손질로 <b>새치기 당한 것으로 처리</b>(방어 실패)되고 바로 다음 새치기꾼이 나옵니다 — 경계 중엔 탭하지 말고 뜨는 순간에만 탭하세요.<br>· 미니게임 동안 BGM은 긴박한 <b>rush</b> 모드로 바뀌고, 끝나면 평소 음악으로 돌아옵니다.<br>· 성공하면 정가 구매, 실패하면 시세+6% 리세일가 매입 선택.<br><br>'+
     '<b>현장 돌발 상황</b><br>· 매번 다릅니다 — 한파(체력 +4) · 폭우(체력 +3) · 리셀러 단속(커트라인 +6) · 선착순→번호표 변경(미니게임 변경) · 앞사람 이탈(커트라인 -8).<br>'+
