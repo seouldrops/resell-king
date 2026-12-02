@@ -235,6 +235,15 @@ iframe{display:none}
 .mhead>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mhead .x{margin-left:auto;width:34px;height:34px;border-radius:9px;background:#1a2231;border:1px solid var(--line);color:#9aa5b9;font-size:15px}
 .mstage{flex:1;position:relative;min-height:0}
+/* 이동 중 돌발 이벤트 배지 — 미니게임 하는 동안에도 방금 겪은 이벤트를 계속 보여 준다 */
+.mev{display:none;margin:0 14px 8px;padding:7px 10px;border-radius:10px;background:rgba(255,95,95,.10);
+  border:1px solid rgba(255,95,95,.38);color:#ffb3b3;font-size:10.5px;font-weight:800;line-height:1.35;word-break:keep-all}
+.mev.on{display:block}
+.mev b{font-size:9px;font-weight:900;letter-spacing:.3px;color:#ff8f8f;background:rgba(255,95,95,.16);border-radius:5px;padding:2px 5px;margin-right:4px}
+.mev .mevsum{color:#ff9b9b;opacity:.85}
+.mev.boost{background:rgba(198,255,61,.09);border-color:rgba(198,255,61,.36);color:#d8ff8a}
+.mev.boost b{color:#c6ff3d;background:rgba(198,255,61,.14)}
+.mev.boost .mevsum{color:#c6ff3d;opacity:.85}
 #mCanvas{width:100%;height:100%;display:block}
 .mres{position:absolute;inset:0;background:rgba(6,9,14,.93);backdrop-filter:blur(4px);display:none;flex-direction:column;
   justify-content:center;padding:20px;overflow-y:auto}
@@ -384,6 +393,26 @@ iframe{display:none}
 .tvmsg.delay{border-color:rgba(255,95,95,.5);color:#ffb3b3}
 .tvmsg.boost{border-color:rgba(198,255,61,.45);color:#d8ff8a}
 .tvskip{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:9.5px;color:#67718a}
+/* 돌발 이벤트 확인 카드 — 자동 넘김을 멈추고 사용자가 버튼을 눌러야 진행 */
+#travel-layer.card .tvmsg,#travel-layer.card .tvskip{display:none}
+.tvev{position:absolute;left:16px;right:16px;bottom:20px;display:none;padding:13px 14px 13px;
+  background:linear-gradient(180deg,#22121a 0%,#120b10 100%);border:2px solid rgba(255,95,95,.55);border-radius:16px;
+  box-shadow:0 16px 44px rgba(0,0,0,.65),0 0 0 1px rgba(255,95,95,.08) inset;text-align:left}
+.tvev.on{display:block;animation:tvevin .22s ease-out}
+@keyframes tvevin{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.tvev.boost{background:linear-gradient(180deg,#17200f 0%,#0d120a 100%);border-color:rgba(198,255,61,.55);box-shadow:0 16px 44px rgba(0,0,0,.65),0 0 0 1px rgba(198,255,61,.08) inset}
+.tvevtop{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+.tvevtag{font-size:9px;font-weight:900;letter-spacing:.3px;color:#ff9b9b;background:rgba(255,95,95,.15);border:1px solid rgba(255,95,95,.45);border-radius:6px;padding:2px 6px}
+.tvev.boost .tvevtag{color:#c6ff3d;background:rgba(198,255,61,.12);border-color:rgba(198,255,61,.45)}
+.tvevwhen{margin-left:auto;font-size:9.5px;font-weight:800;color:#8b95a9}
+.tvevname{font-size:15px;font-weight:900;line-height:1.3;color:#ffdcdc;word-break:keep-all;letter-spacing:-.2px}
+.tvev.boost .tvevname{color:#e7ffb0}
+.tvevdots{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.tvevdot{font-size:10.5px;font-weight:900;padding:4px 8px;border-radius:8px;background:#1b2333;border:1px solid #2b3850;color:#cfd8e8}
+.tvevdot.minus{color:#ffa3a3;background:rgba(255,95,95,.12);border-color:rgba(255,95,95,.35)}
+.tvevdot.plus{color:#d6ff70;background:rgba(198,255,61,.10);border-color:rgba(198,255,61,.32)}
+.tvevfoot{margin-top:9px;font-size:10.5px;font-weight:800;color:#a8b2c4}
+.tvevbtn{width:100%;margin-top:11px;min-height:46px;font-size:14px;font-weight:900;border-radius:12px}
 /* ---------- 세이브 백업 ---------- */
 .bkbox{width:100%;height:78px;background:#0d141f;border:1px solid #263145;border-radius:10px;color:#cfd8e8;
   font-family:ui-monospace,Menlo,monospace;font-size:9px;padding:8px;resize:none;word-break:break-all;line-height:1.4}
@@ -435,6 +464,7 @@ iframe{display:none}
   <section id="scr-mini" class="screen">
     <div class="mwrap">
       <div class="mhead"><img class="mthumb" id="mThumb" alt=""><span id="mTitle">오픈런</span><button class="x" data-act="quitmini">✕</button></div>
+      <div class="mev" id="mEv"></div>
       <div class="mstage">
         <canvas id="mCanvas"></canvas>
         <div class="mres" id="mResult"></div>
@@ -452,7 +482,14 @@ iframe{display:none}
     <canvas id="travelCanvas"></canvas>
     <div class="tvhead"><b id="tvTitle">이동 중</b><span id="tvSub"></span></div>
     <div class="tvmsg" id="tvMsg">🚕 이동 중…</div>
-    <div class="tvskip">탭하면 바로 도착</div>
+    <div class="tvskip" id="tvSkip">탭하면 바로 도착</div>
+    <div class="tvev" id="tvEv">
+      <div class="tvevtop"><span class="tvevtag" id="tvEvTag">돌발 이벤트</span><span class="tvevwhen" id="tvEvWhen"></span></div>
+      <div class="tvevname" id="tvEvName"></div>
+      <div class="tvevdots" id="tvEvDots"></div>
+      <div class="tvevfoot" id="tvEvFoot"></div>
+      <button class="btn primary tvevbtn" data-act="tvgo" id="tvEvOk">확인 · 계속하기</button>
+    </div>
   </div>
 </div>
 
@@ -1656,52 +1693,52 @@ function travelEvent(v){
     var id=v.id;
     if(id==='walk'){
       var we=pick([
-        {k:'delay',text:'🚇 1호선 열차 지연·탈선 사고 — 선로 복구 대기로 크게 늦었습니다!',extra:35,jit:11,need:4,stam:0},
-        {k:'delay',text:'🚨 1호선 환승 중 소매치기·도난 발생! (현금 -30,000원)',extra:15,need:0,stam:-3,cash:-30000},
-        {k:'delay',text:'🚇 9호선 급행 지옥철 — 사람이 너무 많아 2대 보내고 탔습니다!',extra:25,jit:11,need:3,stam:-4},
-        {k:'delay',text:'🚇 2호선 강남·신도림 환승 인파에 밀려 두 정거장을 그냥 지나쳤습니다',extra:20,need:2,stam:-2},
-        {k:'delay',text:'🚪 지하철 출구를 잘못 나와 사거리를 한 바퀴 돌았습니다',extra:10,need:0,stam:-1},
-        {k:'delay',text:'🪜 에스컬레이터 고장 — 계단으로 층층이 올라갔습니다 (체력 -6)',extra:8,need:1,stam:-6}
+        {k:'delay',n:'🚇 1호선 탈선·지연',text:'🚇 1호선 열차 지연·탈선 사고 — 선로 복구 대기로 크게 늦었습니다!',extra:35,jit:11,need:4,stam:0},
+        {k:'delay',n:'🚨 1호선 소매치기',text:'🚨 1호선 환승 중 소매치기·도난 발생! (현금 -30,000원)',extra:15,need:0,stam:-3,cash:-30000},
+        {k:'delay',n:'🚇 9호선 지옥철',text:'🚇 9호선 급행 지옥철 — 사람이 너무 많아 2대 보내고 탔습니다!',extra:25,jit:11,need:3,stam:-4},
+        {k:'delay',n:'🚇 2호선 환승 인파',text:'🚇 2호선 강남·신도림 환승 인파에 밀려 두 정거장을 그냥 지나쳤습니다',extra:20,need:2,stam:-2},
+        {k:'delay',n:'🚪 출구를 잘못 나옴',text:'🚪 지하철 출구를 잘못 나와 사거리를 한 바퀴 돌았습니다',extra:10,need:0,stam:-1},
+        {k:'delay',n:'🪜 에스컬레이터 고장',text:'🪜 에스컬레이터 고장 — 계단으로 층층이 올라갔습니다 (체력 -6)',extra:8,need:1,stam:-6}
       ]);
       if(we.jit) we.extra+=Math.floor(Math.random()*we.jit);
       return we;
     }
     if(id==='bus710'||id==='bus567'){
       return pick([
-        {k:'delay',text:(Math.random()<0.5?'🚇 5호선·2호선 신호대기 지연':'🚦 올림픽대로·강변북로 정체 — 지각 위험!'),extra:(Math.random()<0.5?20:35),need:(Math.random()<0.5?3:4),stam:-2},
-        {k:'delay',text:'🚌 만차 버스가 정류장을 그냥 통과 — 다음 차를 기다렸습니다',extra:20,need:2,stam:-1},
-        {k:'delay',text:'🚌 버스전용차로 접촉사고로 도로가 꽈였 — 30분을 서 있었습니다',extra:30,need:3,stam:-2},
-        {k:'delay',text:'🤕 급정거에 발목을 삐끗했습니다 (체력 -5)',extra:6,need:1,stam:-5}
+        {k:'delay',n:'🚦 도로 정체·신호대기',text:(Math.random()<0.5?'🚇 5호선·2호선 신호대기 지연':'🚦 올림픽대로·강변북로 정체 — 지각 위험!'),extra:(Math.random()<0.5?20:35),need:(Math.random()<0.5?3:4),stam:-2},
+        {k:'delay',n:'🚌 만차 버스 통과',text:'🚌 만차 버스가 정류장을 그냥 통과 — 다음 차를 기다렸습니다',extra:20,need:2,stam:-1},
+        {k:'delay',n:'🚌 버스전용차로 사고',text:'🚌 버스전용차로 접촉사고로 도로가 꽈였 — 30분을 서 있었습니다',extra:30,need:3,stam:-2},
+        {k:'delay',n:'🤕 급정거 부상',text:'🤕 급정거에 발목을 삐끗했습니다 (체력 -5)',extra:6,need:1,stam:-5}
       ]);
     }
     if(id==='honda_bike'){
       return pick([
-        {k:'delay',text:'👮 이륜차 검문·단속에 걸려 면허·서류 확인을 받았습니다',extra:20,need:2,stam:-1},
-        {k:'delay',text:'🛞 노면 미끄럼 — 급제동에 중심을 잃었습니다 (체력 -5)',extra:12,need:1,stam:-5},
-        {k:'delay',text:'🚧 골목 공사 우회 — 돌아서 갑니다',extra:25,stam:-3,need:3}
+        {k:'delay',n:'👮 이륜차 검문·단속',text:'👮 이륜차 검문·단속에 걸려 면허·서류 확인을 받았습니다',extra:20,need:2,stam:-1},
+        {k:'delay',n:'🛞 노면 미끄럼',text:'🛞 노면 미끄럼 — 급제동에 중심을 잃었습니다 (체력 -5)',extra:12,need:1,stam:-5},
+        {k:'delay',n:'🚧 골목 공사 우회',text:'🚧 골목 공사 우회 — 돌아서 갑니다',extra:25,stam:-3,need:3}
       ]);
     }
     if(id==='ebike'||id==='scooter'){
       return pick([
-        {k:'delay',text:'🔋 배터리 방전 — 킥보드를 끌고 걸어갔습니다 (체력 -8)',extra:25,need:2,stam:-8},
-        {k:'delay',text:'🅿️ 견인 구역에 세워 둔 대가 — 과태료 20,000원',extra:12,need:0,stam:-2,cash:-20000},
-        {k:'delay',text:'🚧 골목 공사 우회 — 돌아서 갑니다',extra:25,stam:-3,need:3}
+        {k:'delay',n:'🔋 배터리 방전',text:'🔋 배터리 방전 — 킥보드를 끌고 걸어갔습니다 (체력 -8)',extra:25,need:2,stam:-8},
+        {k:'delay',n:'🅿️ 견인 과태료',text:'🅿️ 견인 구역에 세워 둔 대가 — 과태료 20,000원',extra:12,need:0,stam:-2,cash:-20000},
+        {k:'delay',n:'🚧 골목 공사 우회',text:'🚧 골목 공사 우회 — 돌아서 갑니다',extra:25,stam:-3,need:3}
       ]);
     }
     return pick([
-      {k:'delay',text:'🚦 올림픽대로·강변북로 정체 — 지각 위험!',extra:30,need:4,stam:-2},
-      {k:'delay',text:'🅿️ 매장 주차장 만차 — 지하 4층까지 빙빙 돌았습니다 (주차비 -10,000원)',extra:25,need:2,stam:-1,cash:-10000},
-      {k:'delay',text:'📷 불법주정차 단속에 적발 — 과태료 40,000원',extra:10,need:0,stam:0,cash:-40000},
-      {k:'delay',text:'💥 접촉사고로 타이어 펑크 — 수리비 30,000원',extra:35,need:3,stam:-2,cash:-30000}
+      {k:'delay',n:'🚦 올림픽대로 정체',text:'🚦 올림픽대로·강변북로 정체 — 지각 위험!',extra:30,need:4,stam:-2},
+      {k:'delay',n:'🅿️ 주차장 만차',text:'🅿️ 매장 주차장 만차 — 지하 4층까지 빙빙 돌았습니다 (주차비 -10,000원)',extra:25,need:2,stam:-1,cash:-10000},
+      {k:'delay',n:'📷 불법주정차 과태료',text:'📷 불법주정차 단속에 적발 — 과태료 40,000원',extra:10,need:0,stam:0,cash:-40000},
+      {k:'delay',n:'💥 접촉사고 펑크',text:'💥 접촉사고로 타이어 펑크 — 수리비 30,000원',extra:35,need:3,stam:-2,cash:-30000}
     ]);
   }
-  if(r<0.32) return {k:'boost',text:'⚡ 뻥 뚫린 강변북로 · 골목 지름길 돌파!',extra:-12,stam:0,need:-3};
-  return {k:'calm',text:'✅ 정시 도착 — 바로 대기열 합류!',extra:0,stam:0,need:0};
+  if(r<0.32) return {k:'boost',n:'⚡ 지름길 돌파',text:'⚡ 뻥 뚫린 강변북로 · 골목 지름길 돌파!',extra:-12,stam:0,need:-3};
+  return {k:'calm',n:'✅ 정시 도착',text:'✅ 정시 도착 — 바로 대기열 합류!',extra:0,stam:0,need:0};
 }
 function travelPlan(d,tent){
   var it=CAT[d.itemId], v=vehOf(), km=legKm(it.brand);
   var base=travelBaseMin(it);
-  var ev=tent?{k:'calm',text:'🏕️ 전날 밤부터 자리 지킴 — 지각 면제',extra:0,stam:0,skipLate:true}:travelEvent(v);
+  var ev=tent?{k:'calm',n:'🏕️ 텐트 대기',text:'🏕️ 전날 밤부터 자리 지킴 — 지각 면제',extra:0,stam:0,skipLate:true}:travelEvent(v);
   var min=Math.max(3,base+(ev.extra||0));
   var arrive=(S.clock==null?DAY_START:S.clock)+min;
   var open=timeToMin(d.time);
@@ -1773,6 +1810,18 @@ function drawTravelMap(ctx,w,h,plan,p){
   ctx.font='600 9px '+SANS_FONT; ctx.fillStyle='rgba(150,170,200,.8)';
   ctx.fillText(plan.km+'km · '+plan.min+'분', lx, dy+15);
 }
+/* 이동 이벤트 요약 — 카드·배지에 쓰는 변화 목록 */
+function evNotable(plan){ return !!(plan&&plan.ev&&(plan.ev.k==='delay'||plan.ev.k==='boost')); }
+function evChips(ev,long){
+  var a=[], ex=Math.round(ev.extra||0);
+  if(ex) a.push({t:(ex>0?'+':'')+ex+'분',c:ex>0?'minus':'plus'});
+  if(ev.cash){ var w=Math.abs(ev.cash); a.push({t:(ev.cash>0?'+':'-')+(long?fmt(w)+'원':(w%10000===0?(w/10000)+'만원':fmt(w)+'원')),c:ev.cash>0?'plus':'minus'}); }
+  if(ev.stam) a.push({t:'체력 '+(ev.stam>0?'+':'')+ev.stam,c:ev.stam>0?'plus':'minus'});
+  if(ev.need) a.push({t:'커트라인 '+(ev.need>0?'+':'')+ev.need,c:ev.need>0?'minus':'plus'});
+  return a;
+}
+function evChipsText(ev,long){ return evChips(ev,long).map(function(c){return c.t;}).join(' · '); }
+function evBadgeText(ev){ return (ev.n||ev.text||'돌발 이벤트')+(evChipsText(ev)?' ('+evChipsText(ev)+')':''); }
 function showTravelOverlay(plan,done){
   var layer=$('#travel-layer'), cvs=$('#travelCanvas');
   if(!layer||!cvs){ done(); return; }
@@ -1784,33 +1833,57 @@ function showTravelOverlay(plan,done){
   $('#tvTitle').textContent=(AREA_NAME[plan.orgArea]||originName())+' → '+AREA_NAME[plan.area]+(plan.late?' · 지각 위험':'');
   $('#tvSub').textContent=BRANDS[plan.it.brand].store+' · '+plan.v.icon+' '+plan.v.name;
   var msg=$('#tvMsg'); msg.className='tvmsg'; msg.textContent='이동 중… 도착 예정 '+clockStr(plan.arrive);
-  layer.classList.add('on');
-  var dur=1300+Math.round(Math.random()*500), t0=performance.now(), finished=false;
+  var ev=plan.ev||{}, notable=evNotable(plan), cardBox=$('#tvEv');
+  if(cardBox) cardBox.className='tvev'+(ev.k==='boost'?' boost':'');
+  layer.classList.add('on'); layer.classList.remove('card');
+  var dur=1300+Math.round(Math.random()*500), t0=performance.now(), finished=false, landed=false;
   function finish(){
     if(finished) return; finished=true;
-    layer.classList.remove('on');
+    layer.classList.remove('on','card');
     layer.onclick=null;
+    if(cardBox) cardBox.className='tvev';
     done();
+  }
+  /* 이벤트 카드 — 지도 애니메이션이 끝난 뒤 자동으로 넘어가지 않고 버튼을 기다린다 */
+  function showCard(){
+    if(!cardBox||finished) return;
+    $('#tvEvTag').textContent=(ev.k==='boost'?'⚡ 지름길':'🚨 돌발 이벤트');
+    $('#tvEvWhen').textContent='도착 '+clockStr(plan.arrive);
+    $('#tvEvName').textContent=ev.n||'돌발 이벤트 발생';
+    var chips=evChips(ev,true);
+    $('#tvEvDots').innerHTML=chips.length?chips.map(function(c){return '<span class="tvevdot '+c.c+'">'+c.t+'</span>';}).join(''):'<span class="tvevdot">변화 없음</span>';
+    $('#tvEvFoot').innerHTML=plan.late?('<span style="color:#ff7d7d;font-weight:900">⏰ 오픈 '+clockStr(plan.open)+' 마감 — 지각</span>')
+      :(plan.wait?('⏰ 오픈 '+clockStr(plan.open)+'까지 줄 대기'):('✅ 오픈 '+clockStr(plan.open)+' 전 도착 — 바로 입장'));
+    cardBox.className='tvev on'+(ev.k==='boost'?' boost':'');
+    layer.classList.add('card');
+  }
+  /* 착지 — 평온한 이동은 바로 진행, 돌발 이벤트는 카드로 멈춘다 */
+  function land(){
+    if(landed||finished) return; landed=true;
+    try{ drawTravelMap(ctx,r.width,r.height,plan,1); }catch(e){}
+    if(notable) showCard(); else finish();
   }
   function frame(now){
     var p=Math.min(1,(now-t0)/dur);
     try{ drawTravelMap(ctx,r.width,r.height,plan,p); }catch(e){}
     if(p>0.42){
-      msg.textContent=plan.ev.text+(plan.late?' · ⏰ 오픈 '+clockStr(plan.open)+' 마감!':(plan.wait?' · ⏰ 오픈 '+clockStr(plan.open)+'까지 대기':' · 도착 '+clockStr(plan.arrive)));
-      msg.className='tvmsg '+(plan.late||plan.ev.k==='delay'?'delay':(plan.ev.k==='boost'?'boost':''));
+      msg.textContent=ev.text+(plan.late?' · ⏰ 오픈 '+clockStr(plan.open)+' 마감!':(plan.wait?' · ⏰ 오픈 '+clockStr(plan.open)+'까지 대기':' · 도착 '+clockStr(plan.arrive)));
+      msg.className='tvmsg '+(plan.late||ev.k==='delay'?'delay':(ev.k==='boost'?'boost':''));
     }
-    if(p<1) requestAnimationFrame(frame); else finish();
+    if(p<1) requestAnimationFrame(frame); else land();
   }
-  TRAVEL={finish:finish};
-  layer.onclick=finish;
+  TRAVEL={finish:finish,go:finish,card:showCard};
+  layer.onclick=function(){ if(!landed) land(); };   /* 이벤트 이동 중 탭 = 애니메이션 종료(카드 표시) — 확인 전에는 넘어가지 않는다 */
   requestAnimationFrame(frame);
 }
 /* 프리뷰용 — 사용자에게 보여줄 지도 장면 */
 function previewTravel(){
   var mode=(window.__pvMode||'delay');
   var it=CAT.aj1_chi;
-  var plan={it:it,v:VEH.mini,km:22,base:47,min:77,arrive:457,open:450,late:true,
-    ev:{k:mode,text:(mode==='delay'?'🚦 올림픽대로·강변북로 정체 — 지각 위험!':(mode==='boost'?'⚡ 뻥 뚫린 강변북로 · 골목 지름길 돌파!':'✅ 정시 도착 — 바로 대기열 합류!'))},
+  var plan={it:it,v:VEH.mini,km:22,base:47,min:77,arrive:442,open:450,late:false,wait:true,
+    ev:(mode==='delay'?{k:'delay',n:'🚦 올림픽대로 정체',text:'🚦 올림픽대로·강변북로 정체 — 지각 위험!',extra:30,need:4,stam:-2}
+      :(mode==='boost'?{k:'boost',n:'⚡ 지름길 돌파',text:'⚡ 뻥 뚫린 강변북로 · 골목 지름길 돌파!',extra:-12,need:-3}
+      :{k:'calm',n:'✅ 정시 도착',text:'✅ 정시 도착 — 바로 대기열 합류!',extra:0,stam:0,need:0})),
     area:'itaewon',orgArea:'seongnam'};
   showTravelOverlay(plan,function(){});
 }
@@ -2547,7 +2620,7 @@ function attemptRun(d, tent, force){
     S.buys++; S.runStats.ok++;
     markDrop(d,'bought');
     SFX.coin();
-    toast('웨이팅 없음 — 줄 서지 않고 바로 구매 완료 ('+clockStr()+' 도착'+(plan.wait?' · '+d.time+' 오픈 대기':'')+')','ok');
+    toast('웨이팅 없음 — 줄 서지 않고 바로 구매 완료 ('+clockStr()+' 도착'+(plan.wait?' · '+d.time+' 오픈 대기':'')+')'+(evNotable(plan)?' · '+evBadgeText(plan.ev):''),'ok');
     render(); return;
   }
   S.traveling=true;
@@ -2555,7 +2628,7 @@ function attemptRun(d, tent, force){
     S.traveling=false;
     if(plan.late){ lateModal(plan); markDrop(d,'fail'); render(); return; }
     if(bailOut(d,it)) return;   /* 급한 호출로 강제 이탈 */
-    openMini(d, tent);
+    openMini(d, tent, null, evNotable(plan)?plan.ev:null);   /* 이동 이벤트는 미니게임 상단 배지로 병기 */
   });
 }
 /* 지각 — 매장에 늦어 줄을 서지 못한다 */
@@ -2609,6 +2682,7 @@ document.addEventListener('click',function(e){
   if(!el) return;
   var act=el.dataset.act;
   if(act==='selchar'){ selectChar(el.dataset.char); }
+  else if(act==='tvgo'){ if(TRAVEL&&TRAVEL.go) TRAVEL.go(); }
   else if(act==='start'){ if(S.selChar) startGame(S.selChar); }
   else if(act==='resume'){ var s=load(); if(s){ Object.assign(S,s); if(!S.rabbitIds||!S.rabbitIds.length) rabbitRoll(); show('scr-game'); S.tab='home'; renderView(); render(); } }
   else if(act==='help'){ showHelp(); }
@@ -3322,12 +3396,21 @@ function finishBulk(m,ok,info){
   SFX.lose(); modal(h); render();
 }
 
-function openMini(d, tent, bulk){
+function openMini(d, tent, bulk, travelEv){
   var it=CAT[d.itemId];
   var trNeed=TRAVEL_NEED||0; TRAVEL_NEED=0;
   S.busy=true;
   $('#mTitle').textContent=bulk?('🔥 대량구매 · '+it.name+' '+bulk.qty+'켤레'):(BRANDS[it.brand].store.split(' ')[0]+' · '+it.name);
   var mt=$('#mThumb'); if(mt) mt.src=THUMB[it.id]||'';
+  /* 이동 중 돌발 이벤트 배지 — 방금 겪은 이벤트를 미니게임 내내 함께 표시 */
+  var eb=$('#mEv');
+  if(eb){
+    if(travelEv&&!bulk){
+      var chipsT=evChipsText(travelEv);
+      eb.className='mev on'+(travelEv.k==='boost'?' boost':'');
+      eb.innerHTML='<b>이동 이벤트</b> '+(travelEv.n||travelEv.text||'돌발 이벤트')+(chipsT?' <span class="mevsum">('+chipsT+')</span>':'');
+    } else { eb.className='mev'; eb.innerHTML=''; }
+  }
   $('#mResult').className='mres';
   $('#mResult').innerHTML='';
   show('scr-mini');
