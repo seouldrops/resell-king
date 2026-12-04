@@ -1600,6 +1600,12 @@ function normSave(o){
   if(!out.prices||typeof out.prices!=='object') out.prices={};
   if(!out.hist||typeof out.hist!=='object') out.hist={};
   if(!out.chg||typeof out.chg!=='object') out.chg={};
+  /* 구버전 세이브에는 나중에 추가된 아이템의 시세·추이·등락이 없다 → 정가/빈 추이/0%로 채운다 */
+  for(var _pid in CAT){
+    if(typeof out.prices[_pid]!=='number'||!isFinite(out.prices[_pid])||out.prices[_pid]<=0) out.prices[_pid]=CAT[_pid].mkt;
+    if(!Array.isArray(out.hist[_pid])) out.hist[_pid]=[out.prices[_pid]];
+    if(typeof out.chg[_pid]!=='number'||!isFinite(out.chg[_pid])) out.chg[_pid]=0;
+  }
   /* 사라진 아이템 id가 남은 재고는 걸러 낸다 (렌더 예외 방지) */
   out.inv=out.inv.filter(function(l){return l&&CAT[l.itemId];});
   /* KREAM 반송 누적 횟수 — 구버전 세이브는 0 */
@@ -1997,15 +2003,18 @@ function rollPrices(){
   }
   for(var k in CAT){
     var it=CAT[k]; var p=S.prices[k];
+    /* 구버전 세이브에 없는 신규 아이템 → 정가로 시작 (undefined 산술로 NaN이 굳는 것 방지) */
+    if(typeof p!=='number'||!isFinite(p)||p<=0) p=it.mkt;
     p*=1+(Math.random()*2-1)*it.vol;
     p*=1+(eff[it.brand]||0);
     if(it.trap) p*=0.965;
     p+=(it.mkt-p)*0.05;
     p=clamp(p,it.msrp*0.72,it.msrp*3.2);
     S.prices[k]=Math.round(p/1000)*1000;
+    if(!Array.isArray(S.hist[k])) S.hist[k]=[p];
     S.hist[k].push(S.prices[k]);
     if(S.hist[k].length>14) S.hist[k]=S.hist[k].slice(-14);
-    S.chg[k]=S.prices[k]/prev[k]-1;
+    S.chg[k]=(typeof prev[k]==='number'&&isFinite(prev[k])&&prev[k]>0)?(S.prices[k]/prev[k]-1):0;
   }
 }
 function genForecast(){
@@ -2544,7 +2553,9 @@ function renderShop(){
   var ids=Object.keys(CAT);
   for(var i=0;i<ids.length;i++){
     var it=CAT[ids[i]];
-    html+='<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;color:#b9c3d4"><span>'+it.name+'</span><span class="'+(S.chg[it.id]>=0?'up':'dn')+'">'+fmt(S.prices[it.id])+' ('+rateStr(S.chg[it.id]||0)+')</span></div>';
+    /* 시세는 priceOf로 읽는다 — 구버전 세이브에 없는 id는 정가로 대체되어 NaN이 뜨지 않는다 */
+    var ip=priceOf(it), ic=(typeof S.chg[it.id]==='number'&&isFinite(S.chg[it.id]))?S.chg[it.id]:0;
+    html+='<div style="display:flex;justify-content:space-between;font-size:11px;padding:3px 0;color:#b9c3d4"><span>'+it.name+'</span><span class="'+(ic>=0?'up':'dn')+'">'+fmt(ip)+' ('+rateStr(ic)+')</span></div>';
   }
   html+='</div></div>';
   $('#view-shop').innerHTML=html;
